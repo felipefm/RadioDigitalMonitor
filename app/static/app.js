@@ -198,6 +198,7 @@
     watchData = s.watch;
     watch = s.watch.map((x) => x.call);
     renderWatch();
+    updateSoundUI();
     if (watch.join() !== before) { renderLive(); renderHeard(); }
   }
 
@@ -279,19 +280,38 @@
     const now = Date.now(), prev = lastAt[w] || 0;
     lastAt[w] = now;
     localStorage.setItem('watchLastAt', JSON.stringify(lastAt));
-    if (now - prev >= QUIET_MS && !isMuted(w)) playAlert();
+    if (now - prev >= QUIET_MS && !isMuted(w)) {
+      // som bloqueado pelo navegador (ninguém clicou na página ainda): guarda e toca ao liberar
+      if (soundReady()) playAlert(); else { pending = true; updateSoundUI(); }
+    }
   }
-  let actx = null;
+  let actx = null, pending = false;
   function audio() {
-    if (!actx) { const A = window.AudioContext || window.webkitAudioContext; if (A) actx = new A(); }
+    if (!actx) {
+      const A = window.AudioContext || window.webkitAudioContext;
+      if (A) { actx = new A(); actx.onstatechange = updateSoundUI; }
+    }
     return actx;
   }
-  const unlock = () => { const a = audio(); if (a && a.state === 'suspended') a.resume(); $('sound-lock').hidden = true; };
+  const soundReady = () => !!actx && actx.state === 'running';
+  function updateSoundUI() {
+    const ready = soundReady();
+    $('sound-banner').hidden = ready || !watch.length;
+    const st = $('sound-state');
+    st.textContent = ready ? '· som ativo' : '· som bloqueado — clique na página';
+    st.style.color = ready ? '' : 'var(--watch)';
+  }
+  function unlock() {
+    const a = audio(); if (!a) return;
+    const go = () => { updateSoundUI(); if (pending && soundReady()) { pending = false; playAlert(); } };
+    if (a.state !== 'running') a.resume().then(go, go); else go();
+  }
   window.addEventListener('pointerdown', unlock); window.addEventListener('keydown', unlock);
+  $('sound-banner').onclick = unlock;
+  audio();   // alguns navegadores já liberam o som para sites visitados com frequência
   // "kssh" de squelch + a letra K em CW (−·− = "câmbio, pode falar") + dois toques subindo.
   function playAlert() {
     const a = audio(); if (!a) return;
-    if (a.state === 'suspended') { $('sound-lock').hidden = false; a.resume(); }
     const t0 = a.currentTime + 0.05, out = a.createGain();
     out.gain.value = 0.35; out.connect(a.destination);
     // squelch

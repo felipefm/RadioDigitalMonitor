@@ -88,3 +88,5 @@ footer{text-align:center}
 .tx.watched{border-color:var(--watch)!important;box-shadow:inset 3px 0 0 var(--watch),0 0 0 1px #FFD84D55!important}
 .heard tr.watched td{background:#FFD84D12}
 .heard tr.watched td.call{color:var(--watch)}
+.sound-banner{width:100%;text-align:left;border:1px solid #FFD84D66;background:#FFD84D14;color:var(--watch);border-radius:10px;padding:12px 16px;font:inherit;font-weight:600;cursor:pointer}
+.sound-banner:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
