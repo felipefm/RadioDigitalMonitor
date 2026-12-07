@@ -9,6 +9,7 @@ Não precisa de hotspot nem de rádio. Os dados vêm dos feeds e dashboards púb
 - **Last Heard**: todas as redes numa lista só, com 12, 50, 100, 150 ou 200 chamadas.
 - **Filtro por modo**: marque um ou vários modos (DMR, D-STAR, YSF…).
 - **Indicativos vigiados**: alerta visual e sonoro quando alguém da sua lista aparece.
+- **Relatórios**: horários de pico, top destinos e indicativos, ficha de cada indicativo e exportação em CSV, com até 1 ano de histórico.
 - **Economia de rede**: botão **Parar**, que desconecta de verdade, e parada automática quando ninguém está olhando.
 
 ## Subir
@@ -65,6 +66,21 @@ Detalhes e limitações:
 - 🔔 / 🔕 silencia **aquele indicativo até a meia-noite**, só naquele navegador.
 - O navegador só libera som depois de um clique na página. Use "🔊 testar som" para ouvir e liberar.
 
+### Relatórios
+
+Aba **Relatórios** (`/relatorios.html`). Ela só lê o histórico guardado: abrir esta aba **não liga a coleta** e não gasta rede.
+
+- **Período**: hoje, 7 dias, 30 dias, 1 ano ou datas escolhidas. Usa o mesmo filtro de modos do monitor.
+- **Resumo**: câmbios, indicativos diferentes, destinos e tempo no ar.
+- **Quando a rede fica movimentada**: mapa de calor de dia da semana × hora.
+- **Atividade por modo**: barras empilhadas, por hora (hoje), por dia (até 3 meses) ou por semana (períodos maiores).
+- **Top destinos** e **Top indicativos**: este último ordena por câmbios ou por tempo no ar.
+- **Indicativos novos**: vistos pela primeira vez no período, comparando com todo o histórico guardado.
+- **Ficha do indicativo**: horários em que aparece, onde aparece e as últimas 200 aparições. Clique em qualquer indicativo das tabelas para abrir a ficha.
+- **CSV**: cada relatório tem um botão. O arquivo usa `;` e abre direto no Excel em português.
+
+Os rankings ignoram registros que só têm o DMR ID, sem indicativo conhecido.
+
 ### Parar / automático
 
 | Situação | Comportamento |
@@ -87,12 +103,13 @@ O card **Tráfego recebido** mostra a taxa atual e o total do dia. Com tudo liga
 | `REFLETORES_INTERVALO_S` | `30` | De quantos em quantos segundos ler cada dashboard. Aumente para gastar menos rede |
 | `INDICATIVOS_VIGIADOS` | vazio | Lista inicial de vigiados, usada só na primeira vez. Depois a lista é editada no painel |
 | `AUTO_PARAR_MINUTOS` | `5` | Minutos sem ninguém olhando até desconectar (`0` = nunca) |
-| `RETENCAO_DIAS` | `7` | Dias de histórico guardado |
+| `RETENCAO_DIAS` | `365` | Dias de histórico guardado (é o limite dos relatórios). Um ano fica perto de 100–150 MB |
 | `TZ` | `America/Sao_Paulo` | Fuso do container |
 
 ## API
 
 - `GET /api/status`: estado em JSON (modo, redes, tráfego, quantos estão vendo). **Não conta** como alguém olhando, então serve para Uptime Kuma ou healthcheck.
+- `GET /api/relatorio/{nome}?de=&ate=&modos=&formato=csv`: relatórios (`resumo`, `calor`, `modos`, `destinos`, `indicativos`, `novos`, `ficha`). `de` e `ate` em epoch; `ficha` pede `indicativo=`; `indicativos` aceita `ordem=tempo`.
 - `WS /ws`: canal do painel. Envia `status`, `live`, `stats`, `history` e `heard`, e recebe os comandos `history`, `filter`, `stop`, `start`, `watch_add` e `watch_remove`.
 
 ## Estrutura
@@ -103,7 +120,8 @@ app/
   brandmeister.py coletor do feed Last Heard do BrandMeister + filtro
   reflectors.py   coletores dos dashboards XLX/REF/URF, XLX026 (API) e DG9VH (P25/NXDN)
   store.py        SQLite: chamadas encerradas e configurações
-  static/         painel (HTML/CSS/JS puro, sem dependências)
+  reports.py      consultas dos relatórios (só leitura)
+  static/         painel e relatórios (HTML/CSS/JS puro, sem dependências)
 data/             banco SQLite (volume do Docker, fora do git)
 ```
 

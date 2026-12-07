@@ -16,6 +16,7 @@ class Store:
                 via TEXT, start INTEGER, stop INTEGER, dur INTEGER
             );
             CREATE INDEX IF NOT EXISTS qso_stop ON qso(stop);
+            CREATE INDEX IF NOT EXISTS qso_start ON qso(start);
             CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT);
             """
         )

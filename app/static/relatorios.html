@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relatórios · Radio Digital Monitor</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="relatorios.css">
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div class="brand">
+    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#7DB4FF" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>
+    <div>
+      <h1>Radio Digital Monitor</h1>
+      <div class="muted small">Relatórios do histórico guardado · abrir esta aba não liga a coleta</div>
+    </div>
+    <nav class="tabs" aria-label="Seções">
+      <a class="tab" href="./">Monitor</a>
+      <a class="tab" href="relatorios.html" aria-current="page">Relatórios</a>
+    </nav>
+  </div>
+</header>
+
+<div class="filters">
+  <span class="muted small">Período:</span>
+  <div id="periods" class="chips" role="group" aria-label="Período"></div>
+  <span id="custom" class="custom" hidden>
+    <label class="small muted">de <input id="d-from" type="date"></label>
+    <label class="small muted">até <input id="d-to" type="date"></label>
+  </span>
+</div>
+<div class="filters">
+  <span class="muted small">Filtrar:</span>
+  <div id="chips" class="chips" role="group" aria-label="Filtrar por modo"></div>
+</div>
+
+<div class="kpis">
+  <div class="card kpi"><div class="label">Câmbios</div><div id="k-cambios" class="value">–</div><div id="k-range" class="muted small">–</div></div>
+  <div class="card kpi"><div class="label">Indicativos</div><div id="k-ind" class="value">–</div><div class="muted small">diferentes no período</div></div>
+  <div class="card kpi"><div class="label">Destinos</div><div id="k-dest" class="value">–</div><div class="muted small">TGs e módulos de refletor</div></div>
+  <div class="card kpi"><div class="label">Tempo no ar</div><div id="k-tempo" class="value">–</div><div id="k-tempo-n" class="muted small">–</div></div>
+</div>
+
+<div class="rep-grid">
+  <section class="card">
+    <div class="sec-head"><h2>Quando a rede fica movimentada</h2><button class="btn sm" type="button" data-csv="calor">CSV</button></div>
+    <div class="muted small rep-sub">Câmbios por dia da semana e hora</div>
+    <div id="heat" class="heat" role="img" aria-label="Mapa de calor de câmbios por dia da semana e hora"></div>
+    <div id="heat-legend" class="heat-legend small muted"></div>
+  </section>
+
+  <section class="card">
+    <div class="sec-head"><h2>Atividade por modo</h2><button class="btn sm" type="button" data-csv="modos">CSV</button></div>
+    <div id="modes-sub" class="muted small rep-sub">Câmbios por dia</div>
+    <div id="modes-legend" class="legend small"></div>
+    <div id="stack" class="stack-wrap"></div>
+  </section>
+
+  <section class="card">
+    <div class="sec-head"><h2>Top destinos</h2><button class="btn sm" type="button" data-csv="destinos">CSV</button></div>
+    <div class="table-box"><table class="rep"><thead><tr><th>Destino</th><th>Rede</th><th>Modo</th><th class="num">Câmbios</th><th class="num">Indicativos</th><th class="num">Tempo no ar</th></tr></thead><tbody id="t-dest"></tbody></table></div>
+    <button id="more-dest" class="link small" type="button" hidden>ver mais</button>
+  </section>
+
+  <section class="card">
+    <div class="sec-head">
+      <h2>Top indicativos</h2>
+      <div class="sec-actions">
+        <div class="seg" role="group" aria-label="Ordenar por">
+          <button type="button" data-ord="cambios" aria-pressed="true">Câmbios</button>
+          <button type="button" data-ord="tempo" aria-pressed="false">Tempo no ar</button>
+        </div>
+        <button class="btn sm" type="button" data-csv="indicativos">CSV</button>
+      </div>
+    </div>
+    <div class="table-box"><table class="rep"><thead><tr><th>Indicativo</th><th>Nome</th><th class="num">Câmbios</th><th class="num">Tempo no ar</th><th>Redes</th><th>Última vez</th></tr></thead><tbody id="t-calls"></tbody></table></div>
+    <button id="more-calls" class="link small" type="button" hidden>ver mais</button>
+  </section>
+
+  <section class="card">
+    <div class="sec-head"><h2>Indicativos novos</h2><button class="btn sm" type="button" data-csv="novos">CSV</button></div>
+    <div id="new-sub" class="muted small rep-sub">Vistos pela primeira vez no período</div>
+    <div class="table-box short"><table class="rep"><thead><tr><th>Indicativo</th><th>Nome</th><th>Primeira vez</th><th>Redes</th><th class="num">Câmbios</th></tr></thead><tbody id="t-new"></tbody></table></div>
+  </section>
+
+  <section class="card" id="ficha-card">
+    <div class="sec-head">
+      <h2>Ficha do indicativo</h2>
+      <button class="btn sm" type="button" data-csv="ficha" id="ficha-csv" disabled>CSV</button>
+    </div>
+    <form id="ficha-form" class="watch-form" autocomplete="off">
+      <input id="ficha-input" type="text" maxlength="12" placeholder="Ex.: PU1JQD" list="ficha-list" aria-label="Indicativo" spellcheck="false">
+      <datalist id="ficha-list"></datalist>
+      <button class="btn sm" type="submit">Ver ficha</button>
+    </form>
+    <div id="ficha" class="muted small">Digite um indicativo ou clique num indicativo das tabelas.</div>
+  </section>
+</div>
+
+<footer class="muted small">Do BrandMeister só entra o tráfego que passa pelo filtro do Brasil (TG ou ID 724) e os vigiados.
+Tempo no ar só existe para DMR, XLX026, P25 e NXDN: os outros refletores XLX não informam duração.</footer>
+</div>
+<div id="tip" class="tip" role="tooltip" hidden></div>
+<script src="relatorios.js"></script>
+</body>
+</html>

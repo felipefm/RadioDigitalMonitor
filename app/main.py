@@ -14,11 +14,13 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 
 from .brandmeister import BrandMeister, Filter, base_call
 from .reflectors import make_collectors
+from .reports import Reports
 from .store import Store
 
 
@@ -28,7 +30,7 @@ def env_list(name: str, default: str = "") -> list[str]:
 
 DATA_DIR = Path(os.getenv("DATA_DIR", "./data"))
 AUTO_STOP_MIN = float(os.getenv("AUTO_PARAR_MINUTOS", "5"))
-RETENTION_DAYS = int(os.getenv("RETENCAO_DIAS", "7"))
+RETENTION_DAYS = int(os.getenv("RETENCAO_DIAS", "365"))
 WATCH_SEED = env_list("INDICATIVOS_VIGIADOS")   # só na 1ª vez; depois a lista é editada no painel
 WATCH_MAX = 50
 REFLECTORS = env_list("REFLETORES")
@@ -318,6 +320,59 @@ app = FastAPI(lifespan=lifespan)
 async def api_status():
     """Leitura do estado (não conta como alguém olhando o painel). Útil para healthcheck."""
     return {**monitor.status(), "viewers": len(monitor.clients), "live": len(monitor.live)}
+
+
+reports = Reports(str(DATA_DIR / "radio-monitor.db"))
+_EPOCH_COLS = {"start", "stop", "primeira", "ultima", "desde"}
+
+
+def _csv(rows: list[dict], nome: str) -> Response:
+    import csv
+    import io
+
+    buf = io.StringIO()
+    if rows:
+        cols = list(rows[0].keys())
+        w = csv.writer(buf, delimiter=";")   # ";" abre direto no Excel em português
+        w.writerow(cols)
+        for r in rows:
+            w.writerow([time.strftime("%d/%m/%Y %H:%M:%S", time.localtime(r[c])) if c in _EPOCH_COLS and r[c]
+                        else r[c] for c in cols])
+    return Response(chr(0xFEFF) + buf.getvalue(), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{nome}.csv"'})
+
+
+@app.get("/api/relatorio/{nome}")
+def relatorio(nome: str, de: int, ate: int, modos: str = "", indicativo: str = "",
+              ordem: str = "cambios", formato: str = "json"):
+    """Relatórios do histórico. Não conta como alguém olhando (não liga a coleta)."""
+    ms = [m for m in modos.split(",") if m in ALL_MODES]
+    if ate <= de:
+        raise HTTPException(400, "período inválido")
+    if nome == "resumo":
+        data = reports.resumo(de, ate, ms); rows = [data]
+    elif nome == "calor":
+        data = rows = reports.calor(de, ate, ms)
+    elif nome == "destinos":
+        data = rows = reports.destinos(de, ate, ms)
+    elif nome == "indicativos":
+        data = rows = reports.indicativos(de, ate, ms, ordem)
+    elif nome == "modos":
+        data = reports.modos(de, ate, ms); rows = data["linhas"]
+    elif nome == "novos":
+        data = rows = reports.novos(de, ate, ms)
+    elif nome == "ficha":
+        c = base_call(indicativo)
+        if not c:
+            raise HTTPException(400, "informe o indicativo")
+        data = reports.ficha(de, ate, ms, c); rows = data["ultimas"]
+        nome = f"ficha-{c}"
+    else:
+        raise HTTPException(404, "relatório desconhecido")
+    if formato == "csv":
+        dia = lambda t: time.strftime("%Y%m%d", time.localtime(t))  # noqa: E731
+        return _csv(rows, f"{nome}-{dia(de)}-{dia(ate - 1)}")
+    return data
 
 
 @app.websocket("/ws")
