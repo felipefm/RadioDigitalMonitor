@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radio Digital Monitor</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div class="brand">
+    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#7DB4FF" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>
+    <div>
+      <h1>Radio Digital Monitor</h1>
+      <div class="muted small">DMR via BrandMeister · D-STAR, YSF, DMR e M17 via refletores XLX/REF</div>
+    </div>
+    <span id="pill" class="pill">conectando…</span>
+  </div>
+  <div class="controls">
+    <span id="clock" class="mono clock">--:--:--</span>
+    <button id="toggle" class="btn" type="button" disabled>…</button>
+  </div>
+</header>
+
+<div id="banner" class="banner" hidden></div>
+
+<div class="filters">
+  <span class="muted small">Filtrar:</span>
+  <div id="chips" class="chips" role="group" aria-label="Filtrar por modo"></div>
+</div>
+
+<div class="kpis">
+  <div class="card kpi"><div class="label">QSOs na última hora</div><div id="k-qsos" class="value">–</div><div class="muted small">com o filtro atual</div></div>
+  <div class="card kpi"><div class="label">Indicativos únicos</div><div id="k-uniq" class="value">–</div><div class="muted small">últimos 60 min</div></div>
+  <div class="card kpi"><div class="label">No ar agora</div><div id="k-live" class="value">–</div><div class="muted small">transmissões simultâneas</div></div>
+  <div class="card kpi"><div class="label">Tráfego recebido</div><div id="k-rate" class="value">–</div><div id="k-today" class="muted small">hoje: –</div></div>
+</div>
+
+<div class="cols">
+<main class="main">
+  <section class="card">
+    <h2><span class="dot-live"></span>Transmitindo agora</h2>
+    <div id="live" class="live-grid"></div>
+    <div id="live-empty" class="muted empty">Ninguém transmitindo neste momento…</div>
+  </section>
+
+  <section class="card">
+    <div class="sec-head">
+      <h2>Last Heard</h2>
+      <label class="small muted">Mostrar
+        <select id="limit">
+          <option value="12">12</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+          <option value="150">150</option>
+          <option value="200">200</option>
+        </select> chamadas</label>
+    </div>
+    <div id="heard-box" class="table-box">
+      <table class="heard">
+        <thead><tr><th>Hora</th><th>Modo</th><th>Rede</th><th>Indicativo</th><th>Operador</th><th>Destino</th><th>Dur.</th><th>Via</th></tr></thead>
+        <tbody id="heard"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<aside class="side">
+  <section class="card">
+    <h2>Atividade por modo (1h)</h2>
+    <div id="modes" class="bars"></div>
+  </section>
+  <section class="card">
+    <h2>Top destinos (1h)</h2>
+    <div id="top"></div>
+  </section>
+  <section class="card">
+    <h2>Status das redes</h2>
+    <div id="nets"></div>
+  </section>
+  <section class="card">
+    <h2>Indicativos vigiados</h2>
+    <div class="muted small" style="margin-bottom:10px">Alerta quando aparecem em qualquer rede</div>
+    <form id="watch-form" class="watch-form" autocomplete="off">
+      <input id="watch-input" type="text" maxlength="12" placeholder="Ex.: PU1JQD" aria-label="Indicativo para vigiar" spellcheck="false">
+      <button class="btn sm" type="submit">Adicionar</button>
+    </form>
+    <div id="watch-msg" class="small" hidden></div>
+    <div id="watch"></div>
+    <div class="watch-foot">
+      <button id="test-sound" class="link small" type="button">🔊 testar som</button>
+      <span id="sound-lock" class="small muted" hidden>clique em qualquer lugar da página para liberar o som</span>
+    </div>
+  </section>
+</aside>
+</div>
+
+<footer class="muted small">Dados: feed público Last Heard do BrandMeister e dashboards públicos dos refletores. Refletores sem duração informada aparecem com "—".</footer>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

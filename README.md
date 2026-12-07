@@ -1,0 +1,118 @@
+# Radio Digital Monitor
+
+Painel web para homelab que acompanha, em tempo real, o tráfego das redes de rádio digital:
+**DMR** (BrandMeister), **D-STAR**, **YSF**, **M17**, **P25** e **NXDN**.
+
+Não precisa de hotspot nem de rádio. Os dados vêm dos feeds e dashboards públicos de cada rede.
+
+- **Transmitindo agora**: quem está no ar, com o tempo de transmissão correndo.
+- **Last Heard**: todas as redes numa lista só, com 12, 50, 100, 150 ou 200 chamadas.
+- **Filtro por modo**: marque um ou vários modos (DMR, D-STAR, YSF…).
+- **Indicativos vigiados**: alerta visual e sonoro quando alguém da sua lista aparece.
+- **Economia de rede**: botão **Parar**, que desconecta de verdade, e parada automática quando ninguém está olhando.
+
+## Subir
+
+Em qualquer máquina com Docker (CasaOS, Proxmox/LXC, Unraid, Synology, Linux…):
+
+```bash
+docker compose up -d --build
+```
+
+Abra `http://IP-DO-SERVIDOR:8140`. A porta pode ser trocada em `docker-compose.yml`.
+
+Depois de mudar o `docker-compose.yml`, rode `docker compose up -d` de novo.
+
+## De onde vêm os dados
+
+| Modo | Fonte | Observações |
+|---|---|---|
+| DMR | Feed **Last Heard do BrandMeister**: socket.io em `wss://api.brandmeister.network`, path `/lh`. É o mesmo feed usado pelo Hoseline. | Tempo real, com duração. O feed é **mundial**: o filtro é aplicado no homelab. |
+| D-STAR, YSF, DMR, M17 | Dashboards dos refletores **XLX/REF/URF** (`REFLETORES`) | O protocolo vem do dashboard ou da página de nós (`?show=repeaters`). |
+| D-STAR, YSF, DMR (XLX026) | API JSON do dashboard do XLX026 | Tem duração e quem está no ar. |
+| P25, NXDN | Dashboards **DG9VH** dos refletores G4KLX (`REFLETORES_P25_NXDN`) | Tem duração. O `txinfo.php` mostra quem está no ar. |
+
+Detalhes e limitações:
+
+- **Dashboards XLX padrão** guardam só o último horário de cada indicativo. Por isso **não há duração** (aparece "—"), e nos que mostram só hora:minuto a precisão é de 1 minuto.
+- **Fuso dos dashboards**: o painel descobre sozinho se o dashboard está em horário de Brasília ou em UTC. Horários no futuro são descartados.
+- **Refletores interligados** (ex.: REF018, REF105 e XLX070) mostram a mesma chamada. O painel junta as repetidas: mesmo indicativo, refletores diferentes, até 90 s de diferença.
+- **BrandMeister**: só chamadas em grupo para TGs reais. O feed manda início, uma atualização logo depois e fim, então o card fica no ar até o aviso de fim (no máximo 15 min sem notícia).
+- **YSF 55555** (BR-DStar Brazil) é ligado ao XLXBRA módulo C, então já chega pelo dashboard do XLXBRA.
+- **P25 18 e P25 70** são módulos do REF018 e do XLX070, que já estão em `REFLETORES`.
+- Os endereços P25/NXDN vêm da lista de hosts do Pi-Star: `https://www.pistar.uk/downloads/P25Hosts.json` e `NXDNHosts.json`.
+
+## Usando o painel
+
+### Filtro por modo
+
+- **Todos** mostra tudo. Clique em um ou mais modos para ver só eles.
+- Last Heard, Transmitindo agora, os indicadores do topo, Top destinos e as barras de atividade seguem o filtro.
+- Só muda a tela, a coleta continua. Cada navegador lembra o seu filtro.
+
+### Indicativos vigiados
+
+- Adicione pelo campo do card e remova no ✕. A lista fica salva no servidor e vale para qualquer aparelho.
+- A comparação é pelo **indicativo base**: vigiar `PU1JQD` também pega `PU1JQD/M`, `PU1JQD-P` e `PU1JQD B`.
+- Um vigiado é capturado em **qualquer TG do BrandMeister**, mesmo fora do filtro de Brasil.
+- Ele aparece com ★ e em amarelo no card, em Transmitindo agora e no Last Heard. Isso vale **sempre, mesmo com o filtro de modo ligado**.
+- Status no card: "no ar agora → destino", "visto há X min" ou "não visto hoje".
+
+### Alerta sonoro
+
+- Toca quando um vigiado aparece depois de **30 min sem ser ouvido**, para não tocar a cada câmbio da roda.
+- O som é um chiado de squelch, depois a letra **K** em CW (−·−, "câmbio") e dois toques de sino.
+- 🔔 / 🔕 silencia **aquele indicativo até a meia-noite**, só naquele navegador.
+- O navegador só libera som depois de um clique na página. Use "🔊 testar som" para ouvir e liberar.
+
+### Parar / automático
+
+| Situação | Comportamento |
+|---|---|
+| Abre o painel | Conecta nas redes |
+| Botão **Parar** | Desconecta na hora (tráfego zero). Só volta com **Iniciar**, mesmo depois de reiniciar o container |
+| Nenhuma aba aberta por `AUTO_PARAR_MINUTOS` | Desconecta sozinho |
+| Reabre o painel | Reconecta sozinho, exceto se foi parado no botão |
+
+O card **Tráfego recebido** mostra a taxa atual e o total do dia. Com tudo ligado, o BrandMeister sozinho usa cerca de 10 KB/s, o que dá perto de 0,9 GB/dia se o painel ficar aberto o tempo todo.
+
+## Configuração (`docker-compose.yml`)
+
+| Variável | Padrão | O que faz |
+|---|---|---|
+| `FILTRO_TG` | `724*` | TGs de destino do BrandMeister que entram (curingas, separados por vírgula) |
+| `FILTRO_ID_ORIGEM` | `724` | Prefixos do DMR ID de quem fala (724 = Brasil). Uma chamada entra se bater em qualquer um dos dois filtros |
+| `REFLETORES` | — | URLs dos dashboards XLX/REF/URF, separadas por vírgula |
+| `REFLETORES_P25_NXDN` | — | Dashboards DG9VH no formato `Nome=url`, separados por vírgula |
+| `REFLETORES_INTERVALO_S` | `30` | De quantos em quantos segundos ler cada dashboard. Aumente para gastar menos rede |
+| `INDICATIVOS_VIGIADOS` | vazio | Lista inicial de vigiados, usada só na primeira vez. Depois a lista é editada no painel |
+| `AUTO_PARAR_MINUTOS` | `5` | Minutos sem ninguém olhando até desconectar (`0` = nunca) |
+| `RETENCAO_DIAS` | `7` | Dias de histórico guardado |
+| `TZ` | `America/Sao_Paulo` | Fuso do container |
+
+## API
+
+- `GET /api/status`: estado em JSON (modo, redes, tráfego, quantos estão vendo). **Não conta** como alguém olhando, então serve para Uptime Kuma ou healthcheck.
+- `WS /ws`: canal do painel. Envia `status`, `live`, `stats`, `history` e `heard`, e recebe os comandos `history`, `filter`, `stop`, `start`, `watch_add` e `watch_remove`.
+
+## Estrutura
+
+```
+app/
+  main.py         servidor (FastAPI), modos parado/automático, WebSocket do painel
+  brandmeister.py coletor do feed Last Heard do BrandMeister + filtro
+  reflectors.py   coletores dos dashboards XLX/REF/URF, XLX026 (API) e DG9VH (P25/NXDN)
+  store.py        SQLite: chamadas encerradas e configurações
+  static/         painel (HTML/CSS/JS puro, sem dependências)
+data/             banco SQLite (volume do Docker, fora do git)
+```
+
+## Desenvolvimento
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --port 8080
+```
+
+O banco fica em `./data/radio-monitor.db`. Para apontar para outro lugar, use `DATA_DIR`.

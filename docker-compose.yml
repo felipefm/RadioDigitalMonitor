@@ -1,0 +1,36 @@
+services:
+  radio-monitor:
+    build: .
+    container_name: radio-monitor
+    restart: unless-stopped
+    ports:
+      - "8140:8080"                # painel em http://IP-DO-SERVIDOR:8140
+    volumes:
+      - ./data:/data
+    environment:
+      TZ: America/Sao_Paulo
+      # O que mostrar (o feed do BrandMeister é mundial; o filtro é aplicado no homelab).
+      # Uma chamada entra se bater em QUALQUER um dos filtros. Deixe os dois vazios para ver tudo.
+      FILTRO_TG: "724*"            # talkgroups de destino, aceita curinga: "724*,91,7242"
+      FILTRO_ID_ORIGEM: "724"      # prefixo do DMR ID de quem fala (724 = Brasil)
+      INDICATIVOS_VIGIADOS: ""     # só a lista inicial; depois edite os vigiados no próprio painel
+      # Refletores (dashboards XLX/REF/URF). D-STAR, YSF, DMR e M17 que passam por eles.
+      REFLETORES: >-
+        https://xlx.py1ip.com/index.php,
+        http://xlx.bigvortex.com/,
+        https://ref018.dstar.com.br/,
+        https://xlx026.net/ao-vivo,
+        https://xlx.superlink.qsl.br/,
+        https://ref105.dstar.com.br/,
+        https://xlx581.py2ko.com/,
+        https://xlxbra.net/,
+        https://xlx.dstar.com.br/
+      # Refletores P25/NXDN com dashboard DG9VH, no formato Nome=url.
+      # P25 18 (REF018) e P25 70 (XLX070) já chegam pelos dashboards XLX acima.
+      REFLETORES_P25_NXDN: >-
+        P25 666=https://p25.py1ip.com/,
+        P25 7245=https://pu4ron.dynv6.net/p25/,
+        NXDN 7245=https://pu4ron.dynv6.net/nxdn/
+      REFLETORES_INTERVALO_S: "30" # de quanto em quanto tempo ler cada dashboard
+      AUTO_PARAR_MINUTOS: "5"      # desconecta sozinho X min depois que ninguém está olhando (0 = nunca)
+      RETENCAO_DIAS: "7"           # por quantos dias guardar o histórico

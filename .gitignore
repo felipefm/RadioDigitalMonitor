@@ -1,0 +1,14 @@
+# banco e dados do container
+data/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# editores / SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

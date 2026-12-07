@@ -1,0 +1,332 @@
+// Radio Digital Monitor — painel (sem dependências)
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const MODES = [
+    { key: 'DMR', label: 'DMR', color: '#4C9AFF' },
+    { key: 'D-STAR', label: 'D-STAR', color: '#2EC4B6' },
+    { key: 'YSF', label: 'YSF', color: '#F5A524' },
+    { key: 'M17', label: 'M17', color: '#7BD88F' },
+    { key: 'P25', label: 'P25', color: '#B48CFF' },
+    { key: 'NXDN', label: 'NXDN', color: '#FF7AB6' },
+  ];
+  const COLOR = Object.fromEntries(MODES.map((m) => [m.key, m.color]));
+  const colorOf = (p) => COLOR[p] || '#9AA4B2';
+  const isReady = (k) => !status || (status.modes_ready || ['DMR']).includes(k);
+  // Selo do modo, com a cor de cada protocolo.
+  const badge = (p) => {
+    const c = colorOf(p);
+    return el('span', { class: 'badge', style: `background:${c}22;color:${c};border-color:${c}55` }, p);
+  };
+  const durText = (q) => (q.dur == null ? '—' : `${q.dur}s`);
+
+  // Cria elementos com texto sempre escapado (dados vêm da rede).
+  function el(tag, props = {}, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === 'class') e.className = v;
+      else if (k === 'style') e.style.cssText = v;
+      else e.setAttribute(k, v);
+    }
+    for (const k of kids) if (k != null) e.append(k instanceof Node ? k : String(k));
+    return e;
+  }
+  const pad = (n) => String(n).padStart(2, '0');
+  const hms = (ts) => { const d = new Date(ts * 1000); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+  const destText = (q) => (q.dest_name ? `${q.dest} · ${q.dest_name}` : q.dest);
+
+  let ws = null, retry = 1000;
+  let status = null;
+  let live = [];
+  let heard = [];
+  let limit = parseInt(localStorage.getItem('lhLimit') || '12', 10);
+  if (![12, 50, 100, 150, 200].includes(limit)) limit = 12;
+  $('limit').value = String(limit);
+
+  // filtro de modos (vários; vazio = Todos), lembrado neste navegador
+  let modeFilter = [];
+  try { modeFilter = JSON.parse(localStorage.getItem('modeFilter') || '[]').filter((k) => MODES.some((m) => m.key === k)); } catch { modeFilter = []; }
+  const passes = (q) => !modeFilter.length || modeFilter.includes(q.proto);
+  const sendHistory = () => send({ cmd: 'history', limit, modes: modeFilter });
+
+  // indicativos vigiados (lista vem do servidor; comparação pelo indicativo base)
+  let watch = [];
+  const baseCall = (c) => (String(c || '').toUpperCase().split(/[\/\-\s]+/).find(Boolean) || '');
+  const watchedOf = (q) => { const b = baseCall(q.call); return watch.includes(b) ? b : null; };
+
+  // ---------- conexão ----------
+  function connect() {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    ws = new WebSocket(`${proto}://${location.host}/ws`);
+    ws.onopen = () => { retry = 1000; sendHistory(); };
+    ws.onmessage = (ev) => handle(JSON.parse(ev.data));
+    ws.onclose = () => {
+      $('pill').textContent = 'servidor offline'; $('pill').className = 'pill off';
+      $('toggle').disabled = true;
+      setTimeout(connect, retry); retry = Math.min(retry * 2, 15000);
+    };
+  }
+  const send = (m) => ws && ws.readyState === 1 && ws.send(JSON.stringify(m));
+
+  function handle(m) {
+    switch (m.type) {
+      case 'status': status = m; renderStatus(); break;
+      case 'live': live = m.items; live.forEach((q) => noteWatched(q)); renderLive(); break;
+      case 'stats': renderStats(m); break;
+      case 'history': heard = m.items; renderHeard(); break;
+      case 'refresh': sendHistory(); break;
+      case 'error': showWatchMsg(m.msg); break;
+      case 'heard':
+        noteWatched(m.item);
+        if (!passes(m.item)) break;
+        heard = heard.filter((q) => q.id !== m.item.id);
+        heard.unshift(m.item);
+        heard.length = Math.min(heard.length, limit);
+        renderHeard(m.item.id);
+        break;
+    }
+  }
+
+  // ---------- status / parar ----------
+  function renderStatus() {
+    const s = status, running = s.mode === 'running';
+    const pill = $('pill'), btn = $('toggle'), banner = $('banner');
+    pill.textContent = running ? 'monitorando' : 'parado';
+    pill.className = 'pill ' + (running ? 'on' : 'off');
+    btn.disabled = false;
+    btn.textContent = running ? 'Parar' : 'Iniciar';
+    btn.className = running ? 'btn' : 'btn primary';
+    if (s.mode === 'stopped_manual') {
+      banner.hidden = false;
+      banner.textContent = `Monitoramento parado desde ${hms(s.since)}. Nenhum dado está sendo recebido. Clique em Iniciar para voltar.`;
+    } else if (s.mode === 'stopped_idle') {
+      banner.hidden = false;
+      banner.textContent = 'Desconectado por inatividade — reconectando…';
+    } else banner.hidden = true;
+    $('k-rate').textContent = running ? `${s.rate_kbps.toFixed(1)} KB/s` : '0 KB/s';
+    $('k-today').textContent = `hoje: ${s.today_mb.toFixed(1)} MB` + (s.auto_minutes > 0 ? ` · auto-parar: ${s.auto_minutes} min` : '');
+    const nets = $('nets'); nets.replaceChildren();
+    const stateColor = { conectado: '#3FB950', reconectando: '#F5A524', conectando: '#F5A524', erro: '#FF7A7A' };
+    for (const n of s.nets) {
+      nets.append(el('div', { class: 'list-row' },
+        el('span', {}, el('span', { class: 'sdot', style: `background:${stateColor[n.state] || '#6B7480'}` }), `${n.name} (${n.proto})`),
+        el('span', { class: 'mono muted' }, n.state)));
+    }
+    for (const m of MODES.filter((x) => !isReady(x.key))) {
+      nets.append(el('div', { class: 'list-row' },
+        el('span', { class: 'muted' }, el('span', { class: 'sdot', style: 'background:#3A414C' }), m.label),
+        el('span', { class: 'muted small' }, 'aguardando dashboard')));
+    }
+  }
+  $('toggle').onclick = () => {
+    if (!status) return;
+    send({ cmd: status.mode === 'running' ? 'stop' : 'start' });
+    $('toggle').disabled = true;
+  };
+
+  // ---------- transmitindo agora ----------
+  function renderLive() {
+    const box = $('live'); box.replaceChildren();
+    const shown = live.filter(passes);
+    $('live-empty').hidden = shown.length > 0;
+    $('live-empty').textContent = live.length && !shown.length ? 'Ninguém transmitindo nos modos filtrados…' : 'Ninguém transmitindo neste momento…';
+    $('k-live').textContent = String(shown.length);
+    for (const q of shown) {
+      const c = colorOf(q.proto), w = watchedOf(q);
+      box.append(el('div', { class: 'tx' + (w ? ' watched' : ''), style: `border-color:${c}66;box-shadow:inset 3px 0 0 ${c}` },
+        el('div', { class: 'row' }, el('span', {}, badge(q.proto), w ? el('span', { class: 'star', style: 'margin-left:8px', title: 'Indicativo vigiado' }, '★ vigiado') : null),
+          el('span', { class: 'mono elapsed', 'data-start': q.start }, '0s')),
+        el('div', { class: 'mono call' }, q.call),
+        el('div', { class: 'who' }, [q.name, q.alias && q.alias !== q.call ? q.alias : ''].filter(Boolean).join(' · ') || '—'),
+        el('div', { class: 'meta' },
+          el('span', {}, `${q.net} → `, el('strong', {}, destText(q))),
+          el('span', {}, q.via || ''))));
+    }
+    tickElapsed();
+  }
+  function tickElapsed() {
+    const now = Date.now() / 1000;
+    document.querySelectorAll('.elapsed').forEach((e) => {
+      e.textContent = Math.max(0, Math.floor(now - Number(e.dataset.start))) + 's';
+    });
+  }
+
+  // ---------- last heard ----------
+  function renderHeard(newId) {
+    const tb = $('heard'); tb.replaceChildren();
+    if (!heard.length) {
+      tb.append(el('tr', {}, el('td', { colspan: '8', class: 'muted' }, 'Nenhuma chamada registrada ainda.')));
+      return;
+    }
+    for (const q of heard) {
+      const w = watchedOf(q);
+      tb.append(el('tr', { class: [q.id === newId ? 'new' : '', w ? 'watched' : ''].join(' ').trim() },
+        el('td', { class: 'mono muted' }, hms(q.stop || q.start)),
+        el('td', {}, badge(q.proto)),
+        el('td', {}, q.net),
+        el('td', { class: 'mono call' }, w ? `★ ${q.call}` : q.call),
+        el('td', {}, q.name || '—'),
+        el('td', {}, destText(q)),
+        el('td', { class: 'mono muted' }, durText(q)),
+        el('td', { class: 'muted' }, q.via || '')));
+    }
+  }
+  $('limit').onchange = (e) => {
+    limit = parseInt(e.target.value, 10);
+    localStorage.setItem('lhLimit', String(limit));
+    sendHistory();
+  };
+
+  // ---------- estatísticas ----------
+  function renderStats(s) {
+    $('k-qsos').textContent = String(s.qsos);
+    $('k-uniq').textContent = String(s.uniques);
+    const max = Math.max(1, ...Object.values(s.modes));
+    const bars = $('modes'); bars.replaceChildren();
+    for (const m of MODES.filter((x) => !modeFilter.length || modeFilter.includes(x.key))) {
+      const n = s.modes[m.key] || 0;
+      const ready = isReady(m.key);
+      bars.append(el('div', { style: ready ? '' : 'opacity:.45' },
+        el('div', { class: 'bar-head' }, el('span', {}, m.label), el('span', { class: 'mono muted' }, ready ? n : 'aguardando dashboard')),
+        el('div', { class: 'bar' }, el('div', { style: `width:${Math.round((n / max) * 100)}%;background:${m.color}` }))));
+    }
+    const top = $('top'); top.replaceChildren();
+    if (!s.top.length) top.append(el('div', { class: 'muted small' }, 'Sem dados na última hora.'));
+    s.top.forEach((t, i) => top.append(el('div', { class: 'list-row' },
+      el('span', {}, el('span', { class: 'mono muted', style: 'margin-right:8px' }, `#${i + 1}`), t.dest_name ? `${t.dest} · ${t.dest_name}` : t.dest),
+      el('span', { class: 'mono' }, `${t.n} QSOs`))));
+    const before = watch.join();
+    watchData = s.watch;
+    watch = s.watch.map((x) => x.call);
+    renderWatch();
+    if (watch.join() !== before) { renderLive(); renderHeard(); }
+  }
+
+  // ---------- filtro por modo ----------
+  function renderChips() {
+    const box = $('chips'); box.replaceChildren();
+    const all = el('button', { class: 'chip all', type: 'button', 'aria-pressed': String(!modeFilter.length) }, 'Todos');
+    all.onclick = () => setFilter([]);
+    box.append(all);
+    for (const m of MODES) {
+      const on = modeFilter.includes(m.key);
+      const b = el('button', { class: 'chip', type: 'button', 'aria-pressed': String(on),
+        style: on ? `border-color:${m.color};background:${m.color}26` : '' },
+      el('span', { class: 'cdot', style: `background:${m.color}` }), m.label);
+      b.onclick = () => setFilter(on ? modeFilter.filter((k) => k !== m.key) : [...modeFilter, m.key]);
+      box.append(b);
+    }
+  }
+  function setFilter(f) {
+    modeFilter = f.length === MODES.length ? [] : MODES.map((m) => m.key).filter((k) => f.includes(k));
+    localStorage.setItem('modeFilter', JSON.stringify(modeFilter));
+    renderChips(); renderLive();
+    sendHistory();   // servidor devolve Last Heard e estatísticas já filtrados
+  }
+
+  // ---------- indicativos vigiados ----------
+  let watchData = [];
+  const today = () => new Date().toLocaleDateString('sv');   // AAAA-MM-DD local
+  const isMuted = (c) => localStorage.getItem('mute:' + c) === today();
+  function renderWatch() {
+    const w = $('watch'); w.replaceChildren();
+    if (!watchData.length) w.append(el('div', { class: 'muted small', style: 'padding:6px 0' }, 'Nenhum indicativo vigiado. Adicione acima.'));
+    const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+    for (const x of watchData) {
+      let txt;
+      if (x.on_air) txt = `no ar agora → ${x.on_air}`;
+      else if (x.last && x.last * 1000 >= midnight.getTime()) {
+        const min = Math.floor((Date.now() / 1000 - x.last) / 60);
+        txt = min < 1 ? 'visto agora há pouco' : min < 60 ? `visto há ${min} min` : `visto há ${Math.floor(min / 60)} h ${pad(min % 60)} min`;
+      } else txt = 'não visto hoje';
+      const muted = isMuted(x.call);
+      const mute = el('button', { class: 'icon-btn' + (muted ? ' muted-on' : ''), type: 'button',
+        title: muted ? 'Som silenciado até meia-noite (clique para reativar)' : 'Silenciar o som deste indicativo até meia-noite',
+        'aria-label': muted ? `Reativar som de ${x.call}` : `Silenciar ${x.call} até meia-noite` }, muted ? '🔕' : '🔔');
+      mute.onclick = () => {
+        if (isMuted(x.call)) localStorage.removeItem('mute:' + x.call); else localStorage.setItem('mute:' + x.call, today());
+        renderWatch();
+      };
+      const del = el('button', { class: 'icon-btn', type: 'button', title: 'Parar de vigiar', 'aria-label': `Parar de vigiar ${x.call}` }, '✕');
+      del.onclick = () => { if (confirm(`Parar de vigiar ${x.call}?`)) send({ cmd: 'watch_remove', call: x.call }); };
+      w.append(el('div', { class: 'watch-row' + (x.on_air ? ' onair' : ''), title: x.on_air ? `${x.on_air_net} · ${x.on_air}` : (x.last_dest || '') },
+        el('span', { class: 'wdot' }), el('span', { class: 'mono wcall' }, x.call), el('span', { class: 'wst' }, txt), mute, del));
+    }
+  }
+  function showWatchMsg(t) {
+    const m = $('watch-msg'); m.textContent = t; m.hidden = !t;
+    clearTimeout(showWatchMsg.t); if (t) showWatchMsg.t = setTimeout(() => { m.hidden = true; }, 5000);
+  }
+  $('watch-form').onsubmit = (e) => {
+    e.preventDefault();
+    const c = baseCall($('watch-input').value);
+    if (!/^[A-Z0-9]{3,8}$/.test(c) || !/\d/.test(c)) { showWatchMsg('Digite um indicativo válido, ex.: PU1JQD'); return; }
+    if (watch.includes(c)) { showWatchMsg(`${c} já está na lista.`); return; }
+    showWatchMsg('');
+    send({ cmd: 'watch_add', call: c });
+    $('watch-input').value = '';
+  };
+
+  // ---------- alerta sonoro ----------
+  // Toca quando um vigiado aparece depois de 30 min sem ser ouvido (em qualquer modo, ignora o filtro).
+  const QUIET_MS = 30 * 60 * 1000;
+  const alerted = new Set();
+  let lastAt = {};
+  try { lastAt = JSON.parse(localStorage.getItem('watchLastAt') || '{}'); } catch { lastAt = {}; }
+  function noteWatched(q) {
+    const w = watchedOf(q);
+    if (!w || alerted.has(q.id)) return;
+    alerted.add(q.id);
+    const now = Date.now(), prev = lastAt[w] || 0;
+    lastAt[w] = now;
+    localStorage.setItem('watchLastAt', JSON.stringify(lastAt));
+    if (now - prev >= QUIET_MS && !isMuted(w)) playAlert();
+  }
+  let actx = null;
+  function audio() {
+    if (!actx) { const A = window.AudioContext || window.webkitAudioContext; if (A) actx = new A(); }
+    return actx;
+  }
+  const unlock = () => { const a = audio(); if (a && a.state === 'suspended') a.resume(); $('sound-lock').hidden = true; };
+  window.addEventListener('pointerdown', unlock); window.addEventListener('keydown', unlock);
+  // "kssh" de squelch + a letra K em CW (−·− = "câmbio, pode falar") + dois toques subindo.
+  function playAlert() {
+    const a = audio(); if (!a) return;
+    if (a.state === 'suspended') { $('sound-lock').hidden = false; a.resume(); }
+    const t0 = a.currentTime + 0.05, out = a.createGain();
+    out.gain.value = 0.35; out.connect(a.destination);
+    // squelch
+    const len = Math.floor(a.sampleRate * 0.12), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const n = a.createBufferSource(), bp = a.createBiquadFilter(), ng = a.createGain();
+    n.buffer = buf; bp.type = 'bandpass'; bp.frequency.value = 2200; bp.Q.value = 0.8; ng.gain.value = 0.5;
+    n.connect(bp).connect(ng).connect(out); n.start(t0);
+    // K em CW, 750 Hz, ponto de 70 ms
+    const dit = 0.07; let t = t0 + 0.2;
+    const tone = (f, at, dur, type = 'sine', vol = 0.8) => {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + 0.006);
+      g.gain.setValueAtTime(vol, at + dur - 0.01); g.gain.linearRampToValueAtTime(0, at + dur);
+      o.connect(g).connect(out); o.start(at); o.stop(at + dur + 0.02);
+    };
+    for (const u of [3, 1, 3]) { tone(750, t, u * dit); t += (u + 1) * dit; }
+    // dois toques de "sino" subindo
+    t += 0.12;
+    for (const [f, k] of [[1319, 0], [1760, 1]]) {
+      const at = t + k * 0.14, o = a.createOscillator(), o2 = a.createOscillator(), g = a.createGain();
+      o.frequency.value = f; o2.frequency.value = f * 2.01; o2.type = 'triangle';
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.6, at + 0.01); g.gain.exponentialRampToValueAtTime(0.001, at + 0.6);
+      o.connect(g); o2.connect(g); g.connect(out); o.start(at); o2.start(at); o.stop(at + 0.65); o2.stop(at + 0.65);
+    }
+  }
+  $('test-sound').onclick = () => { unlock(); playAlert(); };
+
+  setInterval(() => {
+    const d = new Date();
+    $('clock').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    tickElapsed();
+  }, 1000);
+  renderChips();
+  renderHeard();
+  connect();
+})();
