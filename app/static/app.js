@@ -45,8 +45,10 @@
   // filtro de modos (vários; vazio = Todos), lembrado neste navegador
   let modeFilter = [];
   try { modeFilter = JSON.parse(localStorage.getItem('modeFilter') || '[]').filter((k) => MODES.some((m) => m.key === k)); } catch { modeFilter = []; }
-  const passes = (q) => !modeFilter.length || modeFilter.includes(q.proto);
-  const sendHistory = () => send({ cmd: 'history', limit, modes: modeFilter });
+  // pontes/repetidoras: escondidas por padrão; a escolha fica neste navegador
+  let incBridges = localStorage.getItem('incPontes') === '1';
+  const passes = (q) => (!modeFilter.length || modeFilter.includes(q.proto)) && (incBridges || !q.bridge);
+  const sendHistory = () => send({ cmd: 'history', limit, modes: modeFilter, pontes: incBridges });
 
   // indicativos vigiados (lista vem do servidor; comparação pelo indicativo base)
   let watch = [];
@@ -218,6 +220,18 @@
       b.onclick = () => setFilter(on ? modeFilter.filter((k) => k !== m.key) : [...modeFilter, m.key]);
       box.append(b);
     }
+    box.append(bridgeChip());
+  }
+  function bridgeChip() {
+    const b = el('button', { class: 'chip bridge-chip', type: 'button', 'aria-pressed': String(incBridges),
+      title: 'Mostrar o tráfego de pontes/repetidoras (DMR IDs que retransmitem outras pessoas)' },
+    el('span', { class: 'box' }, incBridges ? '✓' : ''), 'Incluir pontes');
+    b.onclick = () => {
+      incBridges = !incBridges;
+      localStorage.setItem('incPontes', incBridges ? '1' : '0');
+      renderChips(); renderLive(); sendHistory();
+    };
+    return b;
   }
   function setFilter(f) {
     modeFilter = f.length === MODES.length ? [] : MODES.map((m) => m.key).filter((k) => f.includes(k));

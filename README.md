@@ -50,6 +50,7 @@ Detalhes e limitações:
 - **Todos** mostra tudo. Clique em um ou mais modos para ver só eles.
 - Last Heard, Transmitindo agora, os indicadores do topo, Top destinos e as barras de atividade seguem o filtro.
 - Só muda a tela, a coleta continua. Cada navegador lembra o seu filtro.
+- **Incluir pontes** (desligada por padrão): mostra ou esconde o tráfego das pontes/repetidoras (`PONTES_DMR_ID`) no monitor e nos relatórios. Os dados ficam guardados de qualquer jeito. A ficha de um indicativo sempre mostra tudo dele.
 
 ### Indicativos vigiados
 

@@ -68,7 +68,8 @@ class Monitor:
         self.live_seen: dict[str, float] = {}
         self.live_dirty = False
         self.clients: set[WebSocket] = set()
-        self.client_modes: dict[WebSocket, list[str]] = {}   # filtro de modos de cada painel aberto
+        # filtro de cada painel aberto: (modos, incluir pontes)
+        self.client_modes: dict[WebSocket, tuple[list[str], bool]] = {}
         self.mode = "stopped_idle"
         self.mode_since = time.time()
         self.idle_since: float | None = time.time()
@@ -166,8 +167,8 @@ class Monitor:
             "today_mb": round(self.bytes_today / 1048576, 1),
         }
 
-    def stats(self, modes: list[str] | None = None) -> dict:
-        s = self.store.stats(int(time.time()) - 3600, modes)
+    def stats(self, modes: list[str] | None = None, bridges: bool = True) -> dict:
+        s = self.store.stats(int(time.time()) - 3600, modes, bridges)
         seen = self.store.last_seen(self.watch)
         on_air = {}
         for q in self.live_list():
@@ -188,9 +189,10 @@ class Monitor:
     async def send_stats(self) -> None:
         cache: dict[tuple, dict] = {}
         for ws in list(self.clients):
-            key = tuple(self.client_modes.get(ws) or ())
+            modes, bridges = self.client_modes.get(ws) or ([], False)
+            key = (tuple(modes), bridges)
             if key not in cache:
-                cache[key] = {"type": "stats", **self.stats(list(key))}
+                cache[key] = {"type": "stats", **self.stats(modes, bridges)}
             try:
                 await ws.send_json(cache[key])
             except Exception:  # noqa: BLE001
@@ -277,10 +279,11 @@ class Monitor:
                 if cmd in ("history", "filter"):
                     # o painel manda o filtro de modos junto; vazio = todos
                     modes = [m for m in (msg.get("modes") or []) if m in ALL_MODES]
-                    self.client_modes[ws] = modes
+                    bridges = bool(msg.get("pontes"))   # padrão: esconder pontes/repetidoras
+                    self.client_modes[ws] = (modes, bridges)
                     limit = max(1, min(HISTORY_MAX, int(msg.get("limit") or 12)))
-                    await ws.send_json({"type": "history", "items": self.store.recent(limit, modes)})
-                    await ws.send_json({"type": "stats", **self.stats(modes)})
+                    await ws.send_json({"type": "history", "items": self.store.recent(limit, modes, bridges)})
+                    await ws.send_json({"type": "stats", **self.stats(modes, bridges)})
                 elif cmd in ("watch_add", "watch_remove"):
                     c = base_call(str(msg.get("call") or ""))
                     if cmd == "watch_remove":
@@ -348,21 +351,22 @@ def _csv(rows: list[dict], nome: str) -> Response:
 
 @app.get("/api/relatorio/{nome}")
 def relatorio(nome: str, de: int, ate: int, modos: str = "", indicativo: str = "",
-              ordem: str = "cambios", formato: str = "json"):
+              ordem: str = "cambios", formato: str = "json", pontes: int = 0):
     """Relatórios do histórico. Não conta como alguém olhando (não liga a coleta)."""
     ms = [m for m in modos.split(",") if m in ALL_MODES]
+    p = bool(pontes)   # incluir pontes/repetidoras (padrão: não)
     if ate <= de:
         raise HTTPException(400, "período inválido")
     if nome == "resumo":
-        data = reports.resumo(de, ate, ms); rows = [data]
+        data = reports.resumo(de, ate, ms, p); rows = [data]
     elif nome == "calor":
-        data = rows = reports.calor(de, ate, ms)
+        data = rows = reports.calor(de, ate, ms, p)
     elif nome == "destinos":
-        data = rows = reports.destinos(de, ate, ms)
+        data = rows = reports.destinos(de, ate, ms, pontes=p)
     elif nome == "indicativos":
-        data = rows = reports.indicativos(de, ate, ms, ordem)
+        data = rows = reports.indicativos(de, ate, ms, ordem, pontes=p)
     elif nome == "modos":
-        data = reports.modos(de, ate, ms); rows = data["linhas"]
+        data = reports.modos(de, ate, ms, p); rows = data["linhas"]
     elif nome == "novos":
         data = rows = reports.novos(de, ate, ms)
     elif nome == "ficha":

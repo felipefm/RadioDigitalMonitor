@@ -43,19 +43,20 @@ class Store:
         self.db.commit()
 
     @staticmethod
-    def _protos(protos) -> tuple[str, list]:
-        """Trecho de WHERE para o filtro de modos (None/vazio = todos)."""
+    def _protos(protos, bridges: bool = True) -> tuple[str, list]:
+        """Trecho de WHERE para o filtro de modos (None/vazio = todos) e para esconder as pontes."""
+        w = "" if bridges else " AND bridge = 0"
         if not protos:
-            return "", []
-        return f" AND proto IN ({','.join('?' * len(protos))})", list(protos)
+            return w, []
+        return w + f" AND proto IN ({','.join('?' * len(protos))})", list(protos)
 
-    def recent(self, limit: int, protos=None) -> list[dict]:
-        w, a = self._protos(protos)
+    def recent(self, limit: int, protos=None, bridges: bool = True) -> list[dict]:
+        w, a = self._protos(protos, bridges)
         rows = self.db.execute(f"SELECT * FROM qso WHERE 1=1{w} ORDER BY stop DESC LIMIT ?", (*a, limit)).fetchall()
         return [dict(r) for r in rows]
 
-    def stats(self, since: int, protos=None) -> dict:
-        w, a = self._protos(protos)
+    def stats(self, since: int, protos=None, bridges: bool = True) -> dict:
+        w, a = self._protos(protos, bridges)
         one = self.db.execute(
             f"SELECT COUNT(*) n, COUNT(DISTINCT CASE WHEN bridge = 0 THEN call END) u FROM qso WHERE stop >= ?{w}", (since, *a)
         ).fetchone()

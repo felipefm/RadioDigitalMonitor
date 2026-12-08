@@ -23,16 +23,18 @@ class Reports:
             db.close()
 
     @staticmethod
-    def _where(de: int, ate: int, modos: list[str] | None) -> tuple[str, list]:
+    def _where(de: int, ate: int, modos: list[str] | None, pontes: bool = True) -> tuple[str, list]:
         w, a = "start >= ? AND start < ?", [de, ate]
+        if not pontes:
+            w += " AND bridge = 0"
         if modos:
             w += f" AND proto IN ({','.join('?' * len(modos))})"
             a += list(modos)
         return w, a
 
     # ---- visão geral ----
-    def resumo(self, de, ate, modos):
-        w, a = self._where(de, ate, modos)
+    def resumo(self, de, ate, modos, pontes=True):
+        w, a = self._where(de, ate, modos, pontes)
         r = self._q(
             f"SELECT COUNT(*) cambios, COUNT(DISTINCT CASE WHEN {_NOT_ID} THEN UPPER(call) END) indicativos,"
             f" COUNT(DISTINCT dest) destinos, COALESCE(SUM(dur),0) tempo_s,"
@@ -41,23 +43,23 @@ class Reports:
         return r
 
     # 1. mapa de calor: dia da semana (0 = domingo) x hora
-    def calor(self, de, ate, modos):
-        w, a = self._where(de, ate, modos)
+    def calor(self, de, ate, modos, pontes=True):
+        w, a = self._where(de, ate, modos, pontes)
         return self._q(
             f"SELECT CAST(strftime('%w', start, {_LOCAL}) AS INT) dia, CAST(strftime('%H', start, {_LOCAL}) AS INT) hora,"
             f" COUNT(*) cambios, COUNT(DISTINCT CASE WHEN bridge = 0 THEN UPPER(call) END) indicativos FROM qso WHERE {w} GROUP BY dia, hora", a)
 
     # 2. top destinos
-    def destinos(self, de, ate, modos, limite=50):
-        w, a = self._where(de, ate, modos)
+    def destinos(self, de, ate, modos, limite=50, pontes=True):
+        w, a = self._where(de, ate, modos, pontes)
         return self._q(
             f"SELECT dest destino, MAX(dest_name) nome, net rede, MAX(proto) modo, COUNT(*) cambios,"
             f" COUNT(DISTINCT CASE WHEN {_NOT_ID} THEN UPPER(call) END) indicativos, COALESCE(SUM(dur),0) tempo_s,"
             f" SUM(bridge) via_ponte FROM qso WHERE {w} GROUP BY dest, net ORDER BY cambios DESC LIMIT ?", [*a, limite])
 
     # 3. top indicativos (por câmbios ou por tempo no ar)
-    def indicativos(self, de, ate, modos, ordem="cambios", limite=100):
-        w, a = self._where(de, ate, modos)
+    def indicativos(self, de, ate, modos, ordem="cambios", limite=100, pontes=True):
+        w, a = self._where(de, ate, modos, pontes)
         col = "tempo_s" if ordem == "tempo" else "cambios"
         return self._q(
             f"SELECT UPPER(call) indicativo, MAX(name) nome, COUNT(*) cambios, COALESCE(SUM(dur),0) tempo_s,"
@@ -68,7 +70,7 @@ class Reports:
     # 4. ficha de um indicativo (pelo indicativo base: pega /M, -P, " B")
     def ficha(self, de, ate, modos, call: str):
         c = call.upper()
-        w, a = self._where(de, ate, modos)
+        w, a = self._where(de, ate, modos)   # a ficha mostra tudo do indicativo pedido
         w += " AND (UPPER(call) = ? OR UPPER(call) LIKE ? OR UPPER(call) LIKE ? OR UPPER(call) LIKE ?)"
         a += [c, c + "/%", c + "-%", c + " %"]
         resumo = self._q(
@@ -85,8 +87,8 @@ class Reports:
         return {"indicativo": c, "resumo": resumo, "por_destino": por_destino, "por_hora": por_hora, "ultimas": ultimas}
 
     # 5. atividade por modo ao longo do tempo (por hora em períodos curtos, por dia nos longos)
-    def modos(self, de, ate, modos):
-        w, a = self._where(de, ate, modos)
+    def modos(self, de, ate, modos, pontes=True):
+        w, a = self._where(de, ate, modos, pontes)
         span = ate - de
         if span <= 2 * 86400:
             escala, expr = "hora", f"strftime('%Y-%m-%d %H:00', start, {_LOCAL})"
@@ -100,7 +102,7 @@ class Reports:
         return {"escala": escala, "linhas": rows}
 
     # 6. indicativos vistos pela primeira vez no período (dentro do histórico guardado)
-    def novos(self, de, ate, modos, limite=200):
+    def novos(self, de, ate, modos, limite=200, pontes=True):
         mw, ma = "", []
         if modos:
             mw = f" WHERE proto IN ({','.join('?' * len(modos))})"

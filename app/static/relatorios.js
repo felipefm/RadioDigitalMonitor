@@ -61,6 +61,7 @@
   // ---------- período e filtro ----------
   const PERIODS = [['hoje', 'Hoje'], ['7d', '7 dias'], ['30d', '30 dias'], ['1a', '1 ano'], ['custom', 'Escolher datas']];
   let period = localStorage.getItem('repPeriod') || '7d';
+  let incBridges = localStorage.getItem('incPontes') === '1';   // a mesma escolha do monitor
   let modeFilter = [];
   try { modeFilter = JSON.parse(localStorage.getItem('modeFilter') || '[]').filter((k) => MODE[k]); } catch { modeFilter = []; }
   const isoDay = (d) => d.toLocaleDateString('sv');
@@ -100,6 +101,10 @@
         onclick: () => setFilter(on ? modeFilter.filter((k) => k !== m.key) : [...modeFilter, m.key]) },
       el('span', { class: 'cdot', style: `background:${m.color}` }), m.key));
     }
+    box.append(el('button', { class: 'chip bridge-chip', type: 'button', 'aria-pressed': String(incBridges),
+      title: 'Incluir o tráfego de pontes/repetidoras (DMR IDs que retransmitem outras pessoas)',
+      onclick: () => { incBridges = !incBridges; localStorage.setItem('incPontes', incBridges ? '1' : '0'); renderChips(); load(); } },
+    el('span', { class: 'box' }, incBridges ? '✓' : ''), 'Incluir pontes'));
   }
   function setFilter(f) {
     modeFilter = f.length === MODES.length ? [] : MODES.map((m) => m.key).filter((k) => f.includes(k));
@@ -110,7 +115,7 @@
   // ---------- dados ----------
   const url = (nome, extra = {}) => {
     const [de, ate] = range();
-    const q = new URLSearchParams({ de: String(Math.floor(de)), ate: String(Math.floor(ate)), modos: modeFilter.join(','), ...extra });
+    const q = new URLSearchParams({ de: String(Math.floor(de)), ate: String(Math.floor(ate)), modos: modeFilter.join(','), pontes: incBridges ? '1' : '0', ...extra });
     return `api/relatorio/${nome}?${q}`;
   };
   const get = (nome, extra) => fetch(url(nome, extra)).then((r) => { if (!r.ok) throw new Error(r.statusText); return r.json(); });

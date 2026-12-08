@@ -97,3 +97,7 @@ footer{text-align:center}
 .tab[aria-current="page"]{background:var(--panel);color:var(--text);box-shadow:0 0 0 1px var(--line)}
 .tab:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .bridge-tag{display:inline-block;margin-left:8px;padding:1px 6px;border-radius:4px;border:1px solid var(--line);color:var(--muted);font:600 10px Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;vertical-align:middle;white-space:nowrap}
+.bridge-chip{margin-left:6px}
+.bridge-chip .box{width:14px;height:14px;border-radius:4px;border:1px solid var(--muted);display:inline-flex;align-items:center;justify-content:center;font-size:10px;line-height:1}
+.bridge-chip[aria-pressed="true"]{border-color:var(--soft)}
+.bridge-chip[aria-pressed="true"] .box{background:var(--text);border-color:var(--text);color:#0E1116}
