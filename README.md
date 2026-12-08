@@ -79,7 +79,7 @@ Aba **Relatórios** (`/relatorios.html`). Ela só lê o histórico guardado: abr
 - **Ficha do indicativo**: horários em que aparece, onde aparece e as últimas 200 aparições. Clique em qualquer indicativo das tabelas para abrir a ficha.
 - **CSV**: cada relatório tem um botão. O arquivo usa `;` e abre direto no Excel em português.
 
-Os rankings ignoram registros que só têm o DMR ID, sem indicativo conhecido.
+Os rankings de pessoas ignoram registros que só têm o DMR ID, sem indicativo conhecido, e os IDs de ponte/repetidora (`PONTES_DMR_ID`). Em Top destinos, o TG mostra quantos câmbios vieram "via ponte".
 
 ### Parar / automático
 
@@ -101,6 +101,7 @@ O card **Tráfego recebido** mostra a taxa atual e o total do dia. Com tudo liga
 | `REFLETORES` | — | URLs dos dashboards XLX/REF/URF, separadas por vírgula |
 | `REFLETORES_P25_NXDN` | — | Dashboards DG9VH no formato `Nome=url`, separados por vírgula |
 | `REFLETORES_INTERVALO_S` | `30` | De quantos em quantos segundos ler cada dashboard. Aumente para gastar menos rede |
+| `PONTES_DMR_ID` | `7246613` | DMR IDs de ponte/repetidora, que retransmitem outras pessoas com o próprio ID. Contam no TG, mas não como pessoa: ficam fora de Top indicativos, Indicativos novos e dos alertas, e aparecem com a etiqueta "ponte/repetidora" |
 | `INDICATIVOS_VIGIADOS` | vazio | Lista inicial de vigiados, usada só na primeira vez. Depois a lista é editada no painel |
 | `AUTO_PARAR_MINUTOS` | `5` | Minutos sem ninguém olhando até desconectar (`0` = nunca) |
 | `RETENCAO_DIAS` | `365` | Dias de histórico guardado (é o limite dos relatórios). Um ano fica perto de 100–150 MB |

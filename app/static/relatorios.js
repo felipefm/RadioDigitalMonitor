@@ -225,7 +225,8 @@
     const rows = destAll ? lastDest : lastDest.slice(0, 15), max = Math.max(1, ...lastDest.map((r) => r.cambios));
     const tb = $('t-dest');
     tb.replaceChildren(...(rows.length ? rows.map((r) => el('tr', {},
-      el('td', {}, el('strong', {}, r.destino), r.nome ? el('span', { class: 'muted' }, ` · ${r.nome}`) : null),
+      el('td', {}, el('strong', {}, r.destino), r.nome ? el('span', { class: 'muted' }, ` · ${r.nome}`) : null,
+        r.via_ponte ? el('span', { class: 'bridge-tag', title: 'Câmbios retransmitidos por ponte/repetidora' }, `${nf(r.via_ponte)} via ponte`) : null),
       el('td', {}, r.rede), el('td', {}, badge(r.modo)),
       el('td', { class: 'num' }, inbar(r.cambios, max)), el('td', { class: 'num' }, nf(r.indicativos)),
       el('td', { class: 'num' }, r.tempo_s ? dur(r.tempo_s) : '—'))) : [el('tr', {}, el('td', { colspan: '6', class: 'muted' }, 'Sem dados no período.'))]));
@@ -290,6 +291,7 @@
     });
     const dmax = Math.max(1, ...f.por_destino.map((x) => x.cambios));
     box.replaceChildren(
+      r.ponte ? el('div', { class: 'small', style: 'color:var(--warn);margin-bottom:8px' }, 'Este indicativo é uma ponte/repetidora: os câmbios são de outras pessoas retransmitidas com o ID dele.') : null,
       el('div', { class: 'mono', style: 'font-size:20px;font-weight:700' }, f.indicativo, r.nome ? el('span', { class: 'muted', style: 'font:400 14px Inter,system-ui,sans-serif;margin-left:10px' }, r.nome) : null),
       el('div', { class: 'fk' }, kp('Câmbios', nf(r.cambios)), kp('Tempo no ar', r.tempo_s ? dur(r.tempo_s) : '—'),
         kp('Destinos', nf(r.destinos)), kp('Primeira vez', dt(r.primeira)), kp('Última vez', dt(r.ultima))),

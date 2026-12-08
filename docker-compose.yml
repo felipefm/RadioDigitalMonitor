@@ -13,6 +13,9 @@ services:
       # Uma chamada entra se bater em QUALQUER um dos filtros. Deixe os dois vazios para ver tudo.
       FILTRO_TG: "724*"            # talkgroups de destino, aceita curinga: "724*,91,7242"
       FILTRO_ID_ORIGEM: "724"      # prefixo do DMR ID de quem fala (724 = Brasil)
+      # DMR IDs de ponte/repetidora (retransmitem outras pessoas com o próprio ID). Separados por vírgula.
+      # Contam no TG e nos destinos, mas não como pessoa (fora de Top indicativos, novos e alertas).
+      PONTES_DMR_ID: "7246613"     # PU3MPO no TG 7247289
       INDICATIVOS_VIGIADOS: ""     # só a lista inicial; depois edite os vigiados no próprio painel
       # Refletores (dashboards XLX/REF/URF). D-STAR, YSF, DMR e M17 que passam por eles.
       REFLETORES: >-

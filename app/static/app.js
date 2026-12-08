@@ -51,7 +51,9 @@
   // indicativos vigiados (lista vem do servidor; comparação pelo indicativo base)
   let watch = [];
   const baseCall = (c) => (String(c || '').toUpperCase().split(/[\/\-\s]+/).find(Boolean) || '');
-  const watchedOf = (q) => { const b = baseCall(q.call); return watch.includes(b) ? b : null; };
+  // ponte/repetidora: o ID retransmite outras pessoas, então não é "o vigiado falando"
+  const watchedOf = (q) => { if (q.bridge) return null; const b = baseCall(q.call); return watch.includes(b) ? b : null; };
+  const bridgeTag = (q) => (q.bridge ? el('span', { class: 'bridge-tag', title: 'Este DMR ID retransmite outras pessoas (ponte/repetidora): o BrandMeister não informa quem está falando.' }, 'ponte/repetidora') : null);
 
   // ---------- conexão ----------
   function connect() {
@@ -135,7 +137,7 @@
       box.append(el('div', { class: 'tx' + (w ? ' watched' : ''), style: `border-color:${c}66;box-shadow:inset 3px 0 0 ${c}` },
         el('div', { class: 'row' }, el('span', {}, badge(q.proto), w ? el('span', { class: 'star', style: 'margin-left:8px', title: 'Indicativo vigiado' }, '★ vigiado') : null),
           el('span', { class: 'mono elapsed', 'data-start': q.start }, '0s')),
-        el('div', { class: 'mono call' }, q.call),
+        el('div', { class: 'mono call' }, q.call, bridgeTag(q)),
         el('div', { class: 'who' }, [q.name, q.alias && q.alias !== q.call ? q.alias : ''].filter(Boolean).join(' · ') || '—'),
         el('div', { class: 'meta' },
           el('span', {}, `${q.net} → `, el('strong', {}, destText(q))),
@@ -163,7 +165,7 @@
         el('td', { class: 'mono muted' }, hms(q.stop || q.start)),
         el('td', {}, badge(q.proto)),
         el('td', {}, q.net),
-        el('td', { class: 'mono call' }, w ? `★ ${q.call}` : q.call),
+        el('td', { class: 'mono call' }, w ? `★ ${q.call}` : q.call, bridgeTag(q)),
         el('td', {}, q.name || '—'),
         el('td', {}, destText(q)),
         el('td', { class: 'mono muted' }, durText(q)),

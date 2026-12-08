@@ -5,8 +5,8 @@ Horários são agrupados no fuso do container (TZ).
 """
 import sqlite3
 
-# indicativo "só número" = DMR ID sem indicativo conhecido: fica fora dos rankings
-_NOT_ID = "NOT (call GLOB '[0-9]*' AND call NOT GLOB '*[^0-9]*')"
+# indicativo "só número" = DMR ID sem indicativo conhecido, e pontes/repetidoras: ficam fora dos rankings de pessoas
+_NOT_ID = "NOT (call GLOB '[0-9]*' AND call NOT GLOB '*[^0-9]*') AND bridge = 0"
 _LOCAL = "'unixepoch','localtime'"
 
 
@@ -45,15 +45,15 @@ class Reports:
         w, a = self._where(de, ate, modos)
         return self._q(
             f"SELECT CAST(strftime('%w', start, {_LOCAL}) AS INT) dia, CAST(strftime('%H', start, {_LOCAL}) AS INT) hora,"
-            f" COUNT(*) cambios, COUNT(DISTINCT UPPER(call)) indicativos FROM qso WHERE {w} GROUP BY dia, hora", a)
+            f" COUNT(*) cambios, COUNT(DISTINCT CASE WHEN bridge = 0 THEN UPPER(call) END) indicativos FROM qso WHERE {w} GROUP BY dia, hora", a)
 
     # 2. top destinos
     def destinos(self, de, ate, modos, limite=50):
         w, a = self._where(de, ate, modos)
         return self._q(
             f"SELECT dest destino, MAX(dest_name) nome, net rede, MAX(proto) modo, COUNT(*) cambios,"
-            f" COUNT(DISTINCT UPPER(call)) indicativos, COALESCE(SUM(dur),0) tempo_s"
-            f" FROM qso WHERE {w} GROUP BY dest, net ORDER BY cambios DESC LIMIT ?", [*a, limite])
+            f" COUNT(DISTINCT CASE WHEN {_NOT_ID} THEN UPPER(call) END) indicativos, COALESCE(SUM(dur),0) tempo_s,"
+            f" SUM(bridge) via_ponte FROM qso WHERE {w} GROUP BY dest, net ORDER BY cambios DESC LIMIT ?", [*a, limite])
 
     # 3. top indicativos (por câmbios ou por tempo no ar)
     def indicativos(self, de, ate, modos, ordem="cambios", limite=100):
@@ -73,7 +73,7 @@ class Reports:
         a += [c, c + "/%", c + "-%", c + " %"]
         resumo = self._q(
             f"SELECT COUNT(*) cambios, COALESCE(SUM(dur),0) tempo_s, MIN(start) primeira, MAX(stop) ultima,"
-            f" MAX(name) nome, COUNT(DISTINCT dest) destinos FROM qso WHERE {w}", a)[0]
+            f" MAX(name) nome, COUNT(DISTINCT dest) destinos, MAX(bridge) ponte FROM qso WHERE {w}", a)[0]
         por_destino = self._q(
             f"SELECT dest destino, MAX(dest_name) nome, net rede, MAX(proto) modo, COUNT(*) cambios,"
             f" COALESCE(SUM(dur),0) tempo_s, MAX(stop) ultima FROM qso WHERE {w} GROUP BY dest, net ORDER BY cambios DESC", a)

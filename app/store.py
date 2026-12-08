@@ -20,11 +20,20 @@ class Store:
             CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT);
             """
         )
+        cols = {r["name"] for r in self.db.execute("PRAGMA table_info(qso)")}
+        if "bridge" not in cols:   # 1 = DMR ID de ponte/repetidora (não é uma pessoa)
+            self.db.execute("ALTER TABLE qso ADD COLUMN bridge INTEGER NOT NULL DEFAULT 0")
+        self.db.commit()
+
+    def mark_bridges(self, ids: list[int]) -> None:
+        """Reaplica a lista de pontes em todo o histórico (a lista pode mudar no compose)."""
+        marks = ",".join("?" * len(ids)) or "NULL"
+        self.db.execute(f"UPDATE qso SET bridge = CASE WHEN net = 'BrandMeister' AND src_id IN ({marks}) THEN 1 ELSE 0 END", ids)
         self.db.commit()
 
     # ---- QSOs ----
     COLS = ("id", "proto", "net", "call", "name", "alias", "src_id", "dest_id",
-            "dest", "dest_name", "via", "start", "stop", "dur")
+            "dest", "dest_name", "via", "start", "stop", "dur", "bridge")
 
     def add_qso(self, q: dict) -> None:
         self.db.execute(
@@ -48,7 +57,7 @@ class Store:
     def stats(self, since: int, protos=None) -> dict:
         w, a = self._protos(protos)
         one = self.db.execute(
-            f"SELECT COUNT(*) n, COUNT(DISTINCT call) u FROM qso WHERE stop >= ?{w}", (since, *a)
+            f"SELECT COUNT(*) n, COUNT(DISTINCT CASE WHEN bridge = 0 THEN call END) u FROM qso WHERE stop >= ?{w}", (since, *a)
         ).fetchone()
         top = self.db.execute(
             f"SELECT dest, dest_name, COUNT(*) n FROM qso WHERE stop >= ?{w} GROUP BY dest ORDER BY n DESC LIMIT 5",
@@ -69,8 +78,8 @@ class Store:
         out = {}
         for c in calls:
             r = self.db.execute(
-                "SELECT stop, dest, net FROM qso WHERE UPPER(call) = ? OR UPPER(call) LIKE ? OR UPPER(call) LIKE ?"
-                " OR UPPER(call) LIKE ? ORDER BY stop DESC LIMIT 1",
+                "SELECT stop, dest, net FROM qso WHERE bridge = 0 AND (UPPER(call) = ? OR UPPER(call) LIKE ? OR UPPER(call) LIKE ?"
+                " OR UPPER(call) LIKE ?) ORDER BY stop DESC LIMIT 1",
                 (c, c + "/%", c + "-%", c + " %"),
             ).fetchone()
             out[c] = dict(r) if r else None

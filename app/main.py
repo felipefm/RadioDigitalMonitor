@@ -33,6 +33,8 @@ AUTO_STOP_MIN = float(os.getenv("AUTO_PARAR_MINUTOS", "5"))
 RETENTION_DAYS = int(os.getenv("RETENCAO_DIAS", "365"))
 WATCH_SEED = env_list("INDICATIVOS_VIGIADOS")   # só na 1ª vez; depois a lista é editada no painel
 WATCH_MAX = 50
+# DMR IDs que retransmitem outras pessoas (ponte/repetidora): o BrandMeister só mostra o ID da ponte
+BRIDGE_IDS = sorted({int(x) for x in env_list("PONTES_DMR_ID") if x.isdigit()})
 REFLECTORS = env_list("REFLETORES")
 G4KLX_REFLECTORS = env_list("REFLETORES_P25_NXDN")   # "Nome=url" (dashboard DG9VH)
 REFLECTOR_POLL_S = float(os.getenv("REFLETORES_INTERVALO_S", "30"))
@@ -50,6 +52,7 @@ class Monitor:
     def __init__(self):
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         self.store = Store(str(DATA_DIR / "radio-monitor.db"))
+        self.store.mark_bridges(BRIDGE_IDS)
         saved = self.store.get("watch")
         self.watch: list[str] = json.loads(saved) if saved else sorted({base_call(c) for c in WATCH_SEED} - {""})
         self.flt = Filter(env_list("FILTRO_TG", "724*"), env_list("FILTRO_ID_ORIGEM", "724"), self.watch)
@@ -105,6 +108,7 @@ class Monitor:
         if not q.get("id"):
             return
         backfill = bool(q.pop("_backfill", False))
+        q["bridge"] = 1 if q.get("net") == self.bm.net and q.get("src_id") in BRIDGE_IDS else 0
         if kind == "gone":
             if self.live.pop(q["id"], None) is not None:
                 self.live_seen.pop(q["id"], None)
@@ -168,7 +172,7 @@ class Monitor:
         on_air = {}
         for q in self.live_list():
             w = base_call(q["call"])
-            if w in self.watch:
+            if w in self.watch and not q.get("bridge"):
                 on_air.setdefault(w, q)
         # os vigiados ignoram o filtro de modos
         s["watch"] = [
