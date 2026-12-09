@@ -402,4 +402,13 @@ async def ws_endpoint(ws: WebSocket):
     await monitor.handle_ws(ws)
 
 
+@app.middleware("http")
+async def no_stale_static(request, call_next):
+    # sem isso o navegador pode reaproveitar app.js/style.css antigos depois de uma atualização
+    resp = await call_next(request)
+    if request.method == "GET" and not request.url.path.startswith("/api/"):
+        resp.headers.setdefault("Cache-Control", "no-cache")
+    return resp
+
+
 app.mount("/", StaticFiles(directory=Path(__file__).parent / "static", html=True), name="static")

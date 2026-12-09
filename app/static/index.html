@@ -25,7 +25,13 @@
   <div class="controls">
     <span id="clock" class="mono clock">--:--:--</span>
     <label class="auto-pick muted small" title="Desligar a coleta sozinho quando ninguém estiver com o painel aberto">Parada automática
-      <select id="auto-stop" disabled></select>
+      <select id="auto-stop" disabled>
+        <option value="0">Nunca (24h)</option>
+        <option value="5">após 5 min sem ninguém</option>
+        <option value="10">após 10 min sem ninguém</option>
+        <option value="30">após 30 min sem ninguém</option>
+        <option value="60">após 60 min sem ninguém</option>
+      </select>
     </label>
     <button id="toggle" class="btn" type="button" disabled>…</button>
   </div>
