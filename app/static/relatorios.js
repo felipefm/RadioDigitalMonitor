@@ -295,8 +295,8 @@
       hbox.append(b);
     });
     const dmax = Math.max(1, ...f.por_destino.map((x) => x.cambios));
-    box.replaceChildren(
-      r.ponte ? el('div', { class: 'small', style: 'color:var(--warn);margin-bottom:8px' }, 'Este indicativo é uma ponte/repetidora: os câmbios são de outras pessoas retransmitidas com o ID dele.') : null,
+    box.replaceChildren(...[
+      r.ponte ? el('div', { class: 'small', style: 'color:var(--warn);margin-bottom:8px' }, 'Este indicativo é uma ponte/repetidora: os câmbios são de outras pessoas retransmitidas com o indicativo/ID dele.') : null,
       el('div', { class: 'mono', style: 'font-size:20px;font-weight:700' }, f.indicativo, r.nome ? el('span', { class: 'muted', style: 'font:400 14px Inter,system-ui,sans-serif;margin-left:10px' }, r.nome) : null),
       el('div', { class: 'fk' }, kp('Câmbios', nf(r.cambios)), kp('Tempo no ar', r.tempo_s ? dur(r.tempo_s) : '—'),
         kp('Destinos', nf(r.destinos)), kp('Primeira vez', dt(r.primeira)), kp('Última vez', dt(r.ultima))),
@@ -314,7 +314,7 @@
         el('tbody', {}, ...f.ultimas.map((x) => el('tr', {},
           el('td', { class: 'mono muted' }, dt(x.start)), el('td', {}, badge(x.modo)), el('td', {}, x.rede),
           el('td', {}, x.nome_destino ? `${x.destino} · ${x.nome_destino}` : x.destino), el('td', { class: 'num' }, x.dur == null ? '—' : `${x.dur}s`),
-          el('td', { class: 'muted' }, x.via || '')))))));
+          el('td', { class: 'muted' }, x.via || ''))))))].filter(Boolean));
     if (scroll) $('ficha-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
