@@ -35,5 +35,5 @@ services:
         P25 7245=https://pu4ron.dynv6.net/p25/,
         NXDN 7245=https://pu4ron.dynv6.net/nxdn/
       REFLETORES_INTERVALO_S: "30" # de quanto em quanto tempo ler cada dashboard
-      AUTO_PARAR_MINUTOS: "5"      # desconecta sozinho X min depois que ninguém está olhando (0 = nunca)
+      AUTO_PARAR_MINUTOS: "0"      # só o valor inicial (0 = nunca, ligado 24h); depois vale o escolhido no painel
       RETENCAO_DIAS: "365"         # por quantos dias guardar o histórico (relatórios)

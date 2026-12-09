@@ -86,12 +86,15 @@ Os rankings de pessoas ignoram registros que só têm o DMR ID, sem indicativo c
 
 | Situação | Comportamento |
 |---|---|
+| Parada automática em **Nunca (24h)** (padrão) | Fica conectado o tempo todo, mesmo com o painel fechado |
 | Abre o painel | Conecta nas redes |
 | Botão **Parar** | Desconecta na hora (tráfego zero). Só volta com **Iniciar**, mesmo depois de reiniciar o container |
-| Nenhuma aba aberta por `AUTO_PARAR_MINUTOS` | Desconecta sozinho |
+| Parada automática em 5, 10, 30 ou 60 min, sem nenhuma aba aberta por esse tempo | Desconecta sozinho |
 | Reabre o painel | Reconecta sozinho, exceto se foi parado no botão |
 
-O card **Tráfego recebido** mostra a taxa atual e o total do dia. Com tudo ligado, o BrandMeister sozinho usa cerca de 10 KB/s, o que dá perto de 0,9 GB/dia se o painel ficar aberto o tempo todo.
+A **Parada automática** é escolhida no seletor ao lado do botão Parar. A escolha fica salva no servidor, vale para qualquer navegador e sobrevive a reinícios do container.
+
+O card **Tráfego recebido** mostra a taxa atual e o total do dia. Com tudo ligado, o BrandMeister sozinho usa cerca de 10 KB/s, o o que dá perto de 0,45 GB/dia (cerca de 13 GB/mês) ligado 24h.
 
 ## Configuração (`docker-compose.yml`)
 
@@ -104,7 +107,7 @@ O card **Tráfego recebido** mostra a taxa atual e o total do dia. Com tudo liga
 | `REFLETORES_INTERVALO_S` | `30` | De quantos em quantos segundos ler cada dashboard. Aumente para gastar menos rede |
 | `PONTES_DMR_ID` | `7246613` | DMR IDs de ponte/repetidora, que retransmitem outras pessoas com o próprio ID. Contam no TG, mas não como pessoa: ficam fora de Top indicativos, Indicativos novos e dos alertas, e aparecem com a etiqueta "ponte/repetidora" |
 | `INDICATIVOS_VIGIADOS` | vazio | Lista inicial de vigiados, usada só na primeira vez. Depois a lista é editada no painel |
-| `AUTO_PARAR_MINUTOS` | `5` | Minutos sem ninguém olhando até desconectar (`0` = nunca) |
+| `AUTO_PARAR_MINUTOS` | `0` | Valor inicial da parada automática (`0` = nunca). Usado só enquanto ninguém mudou no painel |
 | `RETENCAO_DIAS` | `365` | Dias de histórico guardado (é o limite dos relatórios). Um ano fica perto de 100–150 MB |
 | `TZ` | `America/Sao_Paulo` | Fuso do container |
 

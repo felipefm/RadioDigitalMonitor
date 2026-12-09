@@ -29,7 +29,8 @@ def env_list(name: str, default: str = "") -> list[str]:
 
 
 DATA_DIR = Path(os.getenv("DATA_DIR", "./data"))
-AUTO_STOP_MIN = float(os.getenv("AUTO_PARAR_MINUTOS", "5"))
+AUTO_STOP_MIN = float(os.getenv("AUTO_PARAR_MINUTOS", "0"))   # valor inicial; depois vale o escolhido no painel
+AUTO_CHOICES = (0, 5, 10, 30, 60)                               # 0 = nunca (ligado 24h)
 RETENTION_DAYS = int(os.getenv("RETENCAO_DIAS", "365"))
 WATCH_SEED = env_list("INDICATIVOS_VIGIADOS")   # só na 1ª vez; depois a lista é editada no painel
 WATCH_MAX = 50
@@ -78,6 +79,8 @@ class Monitor:
         self.day = time.strftime("%Y-%m-%d")
         self.bytes_today = int(self.store.get(f"bytes:{self.day}", "0"))
         self.lock = asyncio.Lock()
+        saved = self.store.get("auto_minutes")
+        self.auto_min = float(saved) if saved not in (None, "") else AUTO_STOP_MIN
 
     # ---------- controle ----------
     async def set_mode(self, mode: str) -> None:
@@ -100,7 +103,7 @@ class Monitor:
     async def boot(self) -> None:
         if self.store.get("mode") == "stopped_manual":
             self.mode = "stopped_manual"
-        elif AUTO_STOP_MIN <= 0:
+        elif self.auto_min <= 0:
             await self.set_mode("running")
         # com modo automático, espera alguém abrir o painel para conectar
 
@@ -158,7 +161,8 @@ class Monitor:
         return {
             "mode": self.mode,
             "since": int(self.mode_since),
-            "auto_minutes": AUTO_STOP_MIN,
+            "auto_minutes": self.auto_min,
+            "auto_choices": list(AUTO_CHOICES),
             "nets": [{"name": c.net, "proto": c.proto, "state": c.state} for c in self.collectors],
             "modes_ready": ["DMR"] + (["D-STAR", "YSF", "M17"] if REFLECTORS else [])
                            + sorted({c.proto for c in self.reflectors if c.proto in ("P25", "NXDN")}),
@@ -258,9 +262,9 @@ class Monitor:
             if tick % 3600 == 0:
                 self.store.prune(RETENTION_DAYS)
             # parada automática por inatividade
-            if (AUTO_STOP_MIN > 0 and self.mode == "running" and not self.clients
-                    and self.idle_since and now - self.idle_since >= AUTO_STOP_MIN * 60):
-                log.info("ninguém olhando há %.0f min: parando", AUTO_STOP_MIN)
+            if (self.auto_min > 0 and self.mode == "running" and not self.clients
+                    and self.idle_since and now - self.idle_since >= self.auto_min * 60):
+                log.info("ninguém olhando há %.0f min: parando", self.auto_min)
                 await self.set_mode("stopped_idle")
 
     # ---------- WebSocket do painel ----------
@@ -294,6 +298,16 @@ class Monitor:
                         await ws.send_json({"type": "error", "msg": f"Limite de {WATCH_MAX} vigiados."})
                     else:
                         await self.set_watch([*self.watch, c])
+                elif cmd == "auto":
+                    try:
+                        m = int(msg.get("minutes"))
+                    except (TypeError, ValueError):
+                        m = -1
+                    if m in AUTO_CHOICES:
+                        self.auto_min = float(m)
+                        self.store.set("auto_minutes", str(m))
+                        log.info("parada automática: %s", "nunca" if m == 0 else f"{m} min")
+                        await self.broadcast({"type": "status", **self.status()})
                 elif cmd in ("stop", "start"):
                     await self.set_mode("stopped_manual" if cmd == "stop" else "running")
                     await ws.send_json({"type": "status", **self.status()})

@@ -8,7 +8,7 @@ h1{margin:0;font-size:22px;letter-spacing:-.01em}
 h2{margin:0 0 14px;font-size:15px;font-weight:600;display:flex;align-items:center;gap:10px}
 .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px}
 .brand{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.controls{display:flex;align-items:center;gap:12px}
+.controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end}
 .clock{font-size:20px}
 .pill{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:4px 9px;border-radius:6px;border:1px solid var(--line);color:var(--muted)}
 .pill.on{color:var(--ok);border-color:#3FB95066;background:#3FB9501A}
@@ -101,3 +101,5 @@ footer{text-align:center}
 .bridge-chip .box{width:14px;height:14px;border-radius:4px;border:1px solid var(--muted);display:inline-flex;align-items:center;justify-content:center;font-size:10px;line-height:1}
 .bridge-chip[aria-pressed="true"]{border-color:var(--soft)}
 .bridge-chip[aria-pressed="true"] .box{background:var(--text);border-color:var(--text);color:#0E1116}
+.auto-pick{display:inline-flex;align-items:center;gap:2px;white-space:nowrap}
+.auto-pick select{min-height:36px}

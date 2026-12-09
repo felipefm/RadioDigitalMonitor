@@ -66,10 +66,12 @@
     ws.onclose = () => {
       $('pill').textContent = 'servidor offline'; $('pill').className = 'pill off';
       $('toggle').disabled = true;
+      $('auto-stop').disabled = true;
       setTimeout(connect, retry); retry = Math.min(retry * 2, 15000);
     };
   }
   const send = (m) => ws && ws.readyState === 1 && ws.send(JSON.stringify(m));
+  $('auto-stop').addEventListener('change', (e) => send({ cmd: 'auto', minutes: Number(e.target.value) }));
 
   function handle(m) {
     switch (m.type) {
@@ -107,7 +109,14 @@
       banner.textContent = 'Desconectado por inatividade — reconectando…';
     } else banner.hidden = true;
     $('k-rate').textContent = running ? `${s.rate_kbps.toFixed(1)} KB/s` : '0 KB/s';
-    $('k-today').textContent = `hoje: ${s.today_mb.toFixed(1)} MB` + (s.auto_minutes > 0 ? ` · auto-parar: ${s.auto_minutes} min` : '');
+    $('k-today').textContent = `hoje: ${s.today_mb.toFixed(1)} MB` + (s.auto_minutes > 0 ? ` · auto-parar: ${s.auto_minutes} min` : ' · ligado 24h');
+    const sel = $('auto-stop'), cur = String(Math.round(s.auto_minutes));
+    if (sel.options.length !== (s.auto_choices || []).length) {
+      sel.replaceChildren(...(s.auto_choices || []).map(m =>
+        el('option', { value: String(m) }, m === 0 ? 'Nunca (24h)' : `após ${m} min sem ninguém`)));
+    }
+    if (document.activeElement !== sel) sel.value = cur;
+    sel.disabled = false;
     const nets = $('nets'); nets.replaceChildren();
     const stateColor = { conectado: '#3FB950', reconectando: '#F5A524', conectando: '#F5A524', erro: '#FF7A7A' };
     for (const n of s.nets) {
