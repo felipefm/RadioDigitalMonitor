@@ -16,6 +16,7 @@ services:
       # DMR IDs de ponte/repetidora (retransmitem outras pessoas com o próprio ID). Separados por vírgula.
       # Contam no TG e nos destinos, mas não como pessoa (fora de Top indicativos, novos e alertas).
       PONTES_DMR_ID: "7246613"     # PU3MPO no TG 7247289
+      PONTES_INDICATIVOS: "PY2KCT" # repetidora de Rio Claro (XLX026 A); vale em qualquer rede
       INDICATIVOS_VIGIADOS: ""     # só a lista inicial; depois edite os vigiados no próprio painel
       # Refletores (dashboards XLX/REF/URF). D-STAR, YSF, DMR e M17 que passam por eles.
       REFLETORES: >-

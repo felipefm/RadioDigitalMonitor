@@ -25,10 +25,15 @@ class Store:
             self.db.execute("ALTER TABLE qso ADD COLUMN bridge INTEGER NOT NULL DEFAULT 0")
         self.db.commit()
 
-    def mark_bridges(self, ids: list[int]) -> None:
-        """Reaplica a lista de pontes em todo o histórico (a lista pode mudar no compose)."""
+    def mark_bridges(self, ids: list[int], calls: list[str] = ()) -> None:
+        """Reaplica as listas de pontes em todo o histórico (podem mudar no compose).
+        ids: DMR IDs no BrandMeister; calls: indicativo base, em qualquer rede (PY2KCT pega PY2KCT/R, PY2KCT-B…)."""
         marks = ",".join("?" * len(ids)) or "NULL"
-        self.db.execute(f"UPDATE qso SET bridge = CASE WHEN net = 'BrandMeister' AND src_id IN ({marks}) THEN 1 ELSE 0 END", ids)
+        by_call = " OR ".join("upper(call) = ? OR upper(call) LIKE ? OR upper(call) LIKE ? OR upper(call) LIKE ?"
+                              for _ in calls) or "0"
+        args = [*ids] + [v for c in calls for v in (c, f"{c}/%", f"{c}-%", f"{c} %")]
+        self.db.execute(f"UPDATE qso SET bridge = CASE WHEN (net = 'BrandMeister' AND src_id IN ({marks})) "
+                        f"OR ({by_call}) THEN 1 ELSE 0 END", args)
         self.db.commit()
 
     # ---- QSOs ----
