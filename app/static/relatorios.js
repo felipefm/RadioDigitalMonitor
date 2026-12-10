@@ -319,4 +319,7 @@
   }
 
   renderPeriods(); renderChips(); load();
+  // link vindo do balão do Monitor: relatorios.html?ficha=INDICATIVO
+  const fichaParam = (new URLSearchParams(location.search).get('ficha') || '').trim().toUpperCase();
+  if (/^[A-Z0-9/-]{3,12}$/.test(fichaParam)) openFicha(fichaParam);
 })();

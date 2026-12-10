@@ -25,6 +25,7 @@
     for (const [k, v] of Object.entries(props)) {
       if (k === 'class') e.className = v;
       else if (k === 'style') e.style.cssText = v;
+      else if (k.startsWith('on') && typeof v === 'function') e[k] = v;
       else e.setAttribute(k, v);
     }
     for (const k of kids) if (k != null) e.append(k instanceof Node ? k : String(k));
@@ -148,7 +149,7 @@
       box.append(el('div', { class: 'tx' + (w ? ' watched' : ''), style: `border-color:${c}66;box-shadow:inset 3px 0 0 ${c}` },
         el('div', { class: 'row' }, el('span', {}, badge(q.proto), w ? el('span', { class: 'star', style: 'margin-left:8px', title: 'Indicativo vigiado' }, '★ vigiado') : null),
           el('span', { class: 'mono elapsed', 'data-start': q.start }, '0s')),
-        el('div', { class: 'mono call' }, q.call, bridgeTag(q)),
+        el('div', { class: 'mono call' }, callLink(q.call), bridgeTag(q)),
         el('div', { class: 'who' }, [q.name, q.alias && q.alias !== q.call ? q.alias : ''].filter(Boolean).join(' · ') || '—'),
         el('div', { class: 'meta' },
           el('span', {}, `${q.net} → `, el('strong', {}, destText(q))),
@@ -176,7 +177,7 @@
         el('td', { class: 'mono muted' }, hms(q.stop || q.start)),
         el('td', {}, badge(q.proto)),
         el('td', {}, q.net),
-        el('td', { class: 'mono call' }, w ? `★ ${q.call}` : q.call, bridgeTag(q)),
+        el('td', { class: 'mono call' }, callLink(q.call, w ? `★ ${q.call}` : q.call), bridgeTag(q)),
         el('td', {}, q.name || '—'),
         el('td', {}, destText(q)),
         el('td', { class: 'mono muted' }, durText(q)),
@@ -212,7 +213,7 @@
     watch = s.watch.map((x) => x.call);
     renderWatch();
     updateSoundUI();
-    if (watch.join() !== before) { renderLive(); renderHeard(); }
+    if (watch.join() !== before) { renderLive(); renderHeard(); refreshPopWatch(); }
   }
 
   // ---------- filtro por modo ----------
@@ -275,7 +276,7 @@
       const del = el('button', { class: 'icon-btn', type: 'button', title: 'Parar de vigiar', 'aria-label': `Parar de vigiar ${x.call}` }, '✕');
       del.onclick = () => { if (confirm(`Parar de vigiar ${x.call}?`)) send({ cmd: 'watch_remove', call: x.call }); };
       w.append(el('div', { class: 'watch-row' + (x.on_air ? ' onair' : ''), title: x.on_air ? `${x.on_air_net} · ${x.on_air}` : (x.last_dest || '') },
-        el('span', { class: 'wdot' }), el('span', { class: 'mono wcall' }, x.call), el('span', { class: 'wst' }, txt), mute, del));
+        el('span', { class: 'wdot' }), el('span', { class: 'mono wcall' }, callLink(x.call)), el('span', { class: 'wst' }, txt), mute, del));
     }
   }
   function showWatchMsg(t) {
@@ -365,6 +366,108 @@
     }
   }
   $('test-sound').onclick = () => { unlock(); playAlert(); };
+
+  // ---------- balão do indicativo (clique no indicativo) ----------
+  const callLink = (call, text) => el('button', { class: 'call-link', type: 'button', 'data-call': call, title: `Resumo de ${call}` }, text ?? call);
+  let pop = null, popCall = '', popAnchor = null, popSeq = 0;
+  const POP_DAYS = 30;
+  const isCallsign = (c) => /[A-Z]/.test(c) && /\d/.test(c);
+  const fmtDur = (s) => (s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min ${pad(s % 60)} s` : `${Math.floor(s / 3600)} h ${pad(Math.floor(s / 60) % 60)} min`);
+  const fmtDay = (ts) => { const d = new Date(ts * 1000); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  function closePop() {
+    if (!pop) return;
+    pop.remove(); pop = null; popCall = '';
+    if (popAnchor && document.contains(popAnchor)) popAnchor.focus();
+    popAnchor = null;
+  }
+  function placePop() {
+    if (!pop) return;
+    if (window.innerWidth < 640) { pop.classList.add('sheet'); pop.style.left = pop.style.top = ''; return; }
+    pop.classList.remove('sheet');
+    const r = pop._rect, w = pop.offsetWidth, h = pop.offsetHeight;
+    let left = Math.min(Math.max(8, r.left), window.innerWidth - w - 8);
+    let top = r.bottom + 6;
+    if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;   // sem espaço embaixo: abre para cima
+    pop.style.left = `${left + window.scrollX}px`; pop.style.top = `${Math.max(8, top) + window.scrollY}px`;
+  }
+  function watchBtn(call, isBridge) {
+    if (!isCallsign(call)) return null;
+    if (isBridge) return el('button', { class: 'btn sm', type: 'button', disabled: '', title: 'Pontes/repetidoras não disparam alerta' }, '☆ Vigiar');
+    const on = watch.includes(call);
+    const b = el('button', { class: 'btn sm' + (on ? ' on' : ''), type: 'button', 'data-pop-watch': '' }, on ? '★ Vigiado' : '☆ Vigiar');
+    b.title = on ? 'Clique para parar de vigiar' : 'Adicionar aos indicativos vigiados';
+    b.onclick = () => {
+      if (watch.includes(call)) { if (confirm(`Parar de vigiar ${call}?`)) send({ cmd: 'watch_remove', call }); }
+      else send({ cmd: 'watch_add', call });
+    };
+    return b;
+  }
+  function refreshPopWatch() {
+    const b = pop && pop.querySelector('[data-pop-watch]');
+    if (b) b.replaceWith(watchBtn(popCall, false));
+  }
+  async function openPop(anchor, rawCall) {
+    const call = baseCall(rawCall);
+    if (!call) return;
+    if (pop && popCall === call) { closePop(); return; }
+    closePop();
+    popCall = call; popAnchor = anchor;
+    const my = ++popSeq;
+    pop = el('div', { class: 'pop', role: 'dialog', 'aria-label': `Resumo de ${call}` });
+    pop._rect = anchor.getBoundingClientRect();
+    pop.append(el('div', { class: 'pop-h' }, el('span', { class: 'mono pop-call' }, call),
+      el('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Fechar', onclick: closePop }, '✕')),
+      el('div', { class: 'muted small' }, 'Carregando…'));
+    document.body.append(pop); placePop();
+    const ate = Math.floor(Date.now() / 1000), de = ate - POP_DAYS * 86400;
+    let f;
+    try {
+      const r = await fetch(`api/relatorio/ficha?${new URLSearchParams({ de, ate, modos: '', pontes: '1', indicativo: call })}`);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      f = await r.json();
+    } catch (e) { if (my === popSeq && pop) pop.lastChild.textContent = `Erro ao carregar: ${e.message}`; return; }
+    if (my !== popSeq || !pop) return;
+    const s = f.resumo || {};
+    const kids = [el('div', { class: 'pop-h' },
+      el('div', {}, el('span', { class: 'mono pop-call' }, call), s.nome ? el('span', { class: 'muted pop-name' }, s.nome) : null,
+        s.ponte ? el('div', {}, el('span', { class: 'bridge-tag', style: 'margin-left:0' }, 'ponte/repetidora')) : null),
+      el('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Fechar', onclick: closePop }, '✕'))];
+    if (!s.cambios) {
+      kids.push(el('div', { class: 'muted small pop-empty' }, `Nenhum câmbio registrado nos últimos ${POP_DAYS} dias.`));
+    } else {
+      const k = (l, v) => el('div', {}, el('div', { class: 'l' }, l), el('div', { class: 'v' }, v));
+      kids.push(el('div', { class: 'pop-period muted small' }, `Últimos ${POP_DAYS} dias`),
+        el('div', { class: 'pop-k' }, k('Câmbios', String(s.cambios)), k('Tempo no ar', s.tempo_s ? fmtDur(s.tempo_s) : '—'),
+          k('Primeira vez', fmtDay(s.primeira)), k('Última vez', fmtDay(s.ultima))));
+      const top = (f.por_destino || []).slice(0, 3);
+      if (top.length) {
+        kids.push(el('div', { class: 'pop-sub' }, 'Onde aparece'),
+          el('div', { class: 'pop-dest' }, ...top.map((x) => el('div', {},
+            badge(x.modo), el('span', { class: 'pop-dn', title: `${x.rede}` }, el('strong', {}, x.destino), x.nome ? el('span', { class: 'muted' }, ` · ${x.nome}`) : null),
+            el('span', { class: 'mono muted' }, String(x.cambios))))));
+      }
+      const hours = Array(24).fill(0); for (const x of f.por_hora || []) hours[x.hora] = x.cambios;
+      const hmax = Math.max(1, ...hours);
+      kids.push(el('div', { class: 'pop-sub' }, 'Horários em que aparece'),
+        el('div', { class: 'pop-hours', role: 'img', 'aria-label': 'Câmbios por hora do dia' },
+          ...hours.map((n, h) => el('div', { style: `height:${n ? Math.max(8, (n / hmax) * 100) : 0}%`, title: `${pad(h)}h: ${n} câmbio${n === 1 ? '' : 's'}` }))),
+        el('div', { class: 'pop-hx muted' }, el('span', {}, '0h'), el('span', {}, '12h'), el('span', {}, '23h')));
+    }
+    kids.push(el('div', { class: 'pop-act' },
+      watchBtn(call, !!s.ponte),
+      el('a', { class: 'btn sm', href: `relatorios.html?ficha=${encodeURIComponent(call)}` }, 'Ver ficha completa'),
+      isCallsign(call) ? el('a', { class: 'btn sm', href: `https://www.qrz.com/db/${encodeURIComponent(call)}`, target: '_blank', rel: 'noopener noreferrer', title: 'Abre o QRZ.com numa nova aba' }, 'QRZ ↗') : null));
+    pop.replaceChildren(...kids);
+    placePop();
+    (pop.querySelector('.pop-act .btn') || pop).focus?.();
+  }
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-call]');
+    if (a) { e.preventDefault(); openPop(a, a.dataset.call); return; }
+    if (pop && !pop.contains(e.target)) closePop();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePop(); });
+  window.addEventListener('resize', () => { if (pop && !pop.classList.contains('sheet')) closePop(); else placePop(); });
 
   setInterval(() => {
     const d = new Date();

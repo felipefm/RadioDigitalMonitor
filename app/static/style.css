@@ -103,3 +103,28 @@ footer{text-align:center}
 .bridge-chip[aria-pressed="true"] .box{background:var(--text);border-color:var(--text);color:#0E1116}
 .auto-pick{display:inline-flex;align-items:center;gap:2px;white-space:nowrap}
 .auto-pick select{min-height:36px}
+/* balão do indicativo */
+.call-link{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;text-align:left;border-radius:4px;text-decoration:underline dotted transparent;text-underline-offset:3px}
+.call-link:hover{text-decoration-color:var(--muted)}
+.call-link:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.pop{position:absolute;z-index:50;width:340px;max-width:calc(100vw - 16px);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:0 12px 32px #000a;color:var(--text);font-size:13px}
+.pop.sheet{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;max-width:none;max-height:80vh;overflow:auto;border-radius:14px 14px 0 0}
+.pop-h{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px}
+.pop-call{font-size:20px;font-weight:700}
+.pop-name{margin-left:8px}
+.pop-period{margin:2px 0 8px}
+.pop-k{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pop-k>div{background:var(--bg);border:1px solid var(--line2);border-radius:8px;padding:8px 10px}
+.pop-k .l{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+.pop-k .v{font-weight:700;font-size:15px;margin-top:2px}
+.pop-sub{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin:12px 0 6px}
+.pop-dest>div{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--line2)}
+.pop-dest>div:last-child{border-bottom:0}
+.pop-dn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pop-hours{display:flex;align-items:flex-end;gap:2px;height:40px;border-bottom:1px solid var(--line)}
+.pop-hours>div{flex:1;background:var(--dmr);border-radius:2px 2px 0 0}
+.pop-hx{display:flex;justify-content:space-between;font-size:10px;margin-top:2px}
+.pop-empty{padding:8px 0}
+.pop-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.pop-act .btn{text-decoration:none;display:inline-flex;align-items:center}
+.pop-act .btn.on{border-color:var(--watch);color:var(--watch)}
