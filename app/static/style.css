@@ -151,3 +151,13 @@ footer{text-align:center}
 .fav-btn.on{color:var(--watch)}
 .fav-name{min-width:0;white-space:nowrap}
 #fav-msg{color:var(--bad);margin-bottom:6px}
+.round-btns{display:flex;align-items:center;gap:6px;flex:none}
+.calling-btn{color:var(--muted)}
+.calling-tag{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);border:1px solid var(--line);border-radius:5px;padding:2px 6px}
+.round.calling{padding:8px 14px;background:transparent;border-style:dashed}
+.round.calling .round-meta{margin:2px 0 6px}
+.round.calling .round-call{padding:2px 8px;font-size:11px}
+.round-gone{font-size:12px;align-self:center;cursor:help;border-bottom:1px dotted var(--muted)}
+.round:not(.calling) .calling-btn{opacity:0;transition:opacity .15s}
+.round:hover .calling-btn,.round:focus-within .calling-btn{opacity:1}
+@media (hover:none){.round:not(.calling) .calling-btn{opacity:1}}

@@ -62,7 +62,9 @@ Detalhes e limitações:
 
 ### Rodadas agora
 
-Card no Monitor com os destinos (TG ou módulo de refletor) onde **2 ou mais pessoas** estão conversando, sem pausa maior que 5 min. Mostra quem participa (verde = falando agora), quantos câmbios e há quanto tempo começou. Segue o filtro de modo e a chave "Incluir pontes". A ☆ de cada rodada adiciona o destino aos favoritos.
+Card no Monitor com os destinos (TG ou módulo de refletor) onde **2 ou mais pessoas** estão conversando, sem pausa maior que 5 min. Mostra quem participa nos **últimos 10 minutos** (verde = falando agora; quem saiu vira "+N passaram por aqui"), quantos câmbios e há quanto tempo começou. Segue o filtro de modo e a chave "Incluir pontes". A ☆ de cada rodada adiciona o destino aos favoritos.
+
+**TGs de chamada** (começa com o TG 724): muita gente chama e sai para outro TG, então a "rodada" nunca acaba. Eles ficam compactos, com a etiqueta "chamada", no fim da lista, mostrando só quem está ativo nos últimos 10 min. Marque ou desmarque pelo link "marcar como chamada" que aparece ao passar o mouse na rodada; a lista fica salva no servidor.
 
 ### Destinos favoritos
 

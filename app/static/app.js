@@ -53,7 +53,7 @@
 
   // indicativos vigiados (lista vem do servidor; comparação pelo indicativo base)
   let watch = [];
-  let rounds = [], favs = [], favLast = {}, roundsInit = false;   // rodadas e destinos favoritos
+  let rounds = [], favs = [], favLast = {}, roundsInit = false, calling = [];   // rodadas e destinos favoritos
   const baseCall = (c) => (String(c || '').toUpperCase().split(/[\/\-\s]+/).find(Boolean) || '');
   // ponte/repetidora: o ID retransmite outras pessoas, então não é "o vigiado falando"
   const watchedOf = (q) => { if (q.bridge) return null; const b = baseCall(q.call); return watch.includes(b) ? b : null; };
@@ -85,7 +85,7 @@
       case 'error': showWatchMsg(m.msg); break;
       case 'rounds': {
         const added = (m.favs || []).filter((k) => !favs.includes(k));
-        rounds = m.items; favs = m.favs || []; favLast = m.fav_last || {};
+        rounds = m.items; favs = m.favs || []; favLast = m.fav_last || {}; calling = m.calling || [];
         // favoritar um destino que já está em rodada não toca: só a próxima rodada avisa
         for (const r of rounds) if (added.includes(r.key) && roundsInit) seenRounds.add(r.rid);
         noteRounds(); renderRounds(); renderFavs(); updateSoundUI();
@@ -425,7 +425,14 @@
     return `há ${Math.floor(s / 86400)} d`;
   };
   const roundPeople = (r) => r.calls.filter((c) => incBridges || !c.bridge);
-  const roundShown = (r) => (!modeFilter.length || r.protos.some((p) => modeFilter.includes(p))) && roundPeople(r).length >= 2;
+  const roundActive = (r) => roundPeople(r).filter((c) => c.recent);
+  const roundShown = (r) => (!modeFilter.length || r.protos.some((p) => modeFilter.includes(p))) && roundActive(r).length >= 2;
+  function callingBtn(r) {
+    const on = calling.includes(r.key);
+    return el('button', { class: 'link small calling-btn', type: 'button',
+      title: on ? 'Voltar a tratar como destino comum' : 'TG de chamada: muita gente chama e sai. Fica compacto no fim da lista.',
+      onclick: () => send({ cmd: on ? 'calling_remove' : 'calling_add', key: r.key }) }, on ? 'desmarcar chamada' : 'marcar como chamada');
+  }
   function favBtn(key) {
     const on = favs.includes(key);
     return el('button', { class: 'icon-btn fav-btn' + (on ? ' on' : ''), type: 'button',
@@ -438,28 +445,35 @@
   }
   function renderRounds() {
     const box = $('rounds'); box.replaceChildren();
-    const shown = rounds.filter(roundShown);
+    // TGs de chamada (ex.: 724) vão compactos para o fim da lista
+    const shown = rounds.filter(roundShown).sort((a, b) => (a.calling - b.calling) || (b.last - a.last));
     $('rounds-empty').hidden = shown.length > 0;
     for (const r of shown) {
-      const people = roundPeople(r), talking = people.filter((c) => c.live);
+      const people = roundPeople(r), active = people.filter((c) => c.recent), gone = people.filter((c) => !c.recent);
+      const talking = active.filter((c) => c.live);
       const dest = r.net === 'BrandMeister' || r.dest.startsWith(r.net) ? r.dest : `${r.net} · ${r.dest}`;
-      box.append(el('div', { class: 'round' + (favs.includes(r.key) ? ' fav' : '') },
+      const meta = r.calling
+        ? `${active.length} ativos nos últimos 10 min`
+        : `${active.length} pessoas · ${r.n} câmbio${r.n === 1 ? '' : 's'} · começou ${ago(r.first)}`;
+      const goneChip = gone.length
+        ? el('span', { class: 'round-gone muted', title: gone.map((c) => c.call).join(', ') }, `+${gone.length} passaram por aqui`) : null;
+      box.append(el('div', { class: 'round' + (favs.includes(r.key) ? ' fav' : '') + (r.calling ? ' calling' : '') },
         el('div', { class: 'round-h' },
-          el('span', { class: 'round-dest' }, ...r.protos.map((p) => badge(p)), el('strong', {}, dest), r.dest_name ? el('span', { class: 'muted' }, ` · ${r.dest_name}`) : null),
-          favBtn(r.key)),
-        el('div', { class: 'round-meta muted small' },
-          `${people.length} pessoas · ${r.n} câmbio${r.n === 1 ? '' : 's'} · começou ${ago(r.first)}`,
+          el('span', { class: 'round-dest' }, ...r.protos.map((p) => badge(p)), el('strong', {}, dest), r.dest_name ? el('span', { class: 'muted' }, ` · ${r.dest_name}`) : null,
+            r.calling ? el('span', { class: 'calling-tag', title: 'TG de chamada: muita gente chama e sai para outro TG' }, 'chamada') : null),
+          el('span', { class: 'round-btns' }, callingBtn(r), favBtn(r.key))),
+        el('div', { class: 'round-meta muted small' }, meta,
           talking.length ? el('span', { class: 'round-live' }, ' · ', el('span', { class: 'live-dot' }), `falando: ${talking.map((c) => c.call).join(', ')}`) : ` · último câmbio ${ago(r.last)}`),
-        el('div', { class: 'round-calls' }, ...people.map((c) => el('span', { class: 'round-call' + (c.live ? ' live' : '') + (watch.includes(baseCall(c.call)) ? ' watched' : ''), title: c.name || '' },
-          callLink(c.call), c.bridge ? el('span', { class: 'bridge-tag' }, 'ponte') : null)))));
+        el('div', { class: 'round-calls' }, ...active.map((c) => el('span', { class: 'round-call' + (c.live ? ' live' : '') + (watch.includes(baseCall(c.call)) ? ' watched' : ''), title: c.name || '' },
+          callLink(c.call), c.bridge ? el('span', { class: 'bridge-tag' }, 'ponte') : null)), goneChip)));
     }
   }
   function renderFavs() {
     const box = $('favs'); box.replaceChildren();
     if (!favs.length) box.append(el('div', { class: 'muted small', style: 'padding:6px 0' }, 'Nenhum destino favorito. Adicione acima ou pela ☆ de uma rodada.'));
     for (const k of favs) {
-      const r = rounds.find((x) => x.key === k && x.calls.length >= 2);
-      const txt = r ? `rodada agora · ${r.calls.length} pessoas` : favLast[k] ? `última atividade ${ago(favLast[k])}` : 'sem atividade registrada';
+      const r = rounds.find((x) => x.key === k);
+      const txt = r ? `rodada agora · ${r.calls.filter((c) => c.recent).length} pessoas` : favLast[k] ? `última atividade ${ago(favLast[k])}` : 'sem atividade registrada';
       const muted = isFavMuted(k);
       const mute = el('button', { class: 'icon-btn' + (muted ? ' muted-on' : ''), type: 'button',
         title: muted ? 'Som silenciado até meia-noite (clique para reativar)' : 'Silenciar o som deste destino até meia-noite',
