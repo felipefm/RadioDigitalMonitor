@@ -15,7 +15,7 @@ Não precisa de hotspot nem de rádio. Os dados vêm dos feeds e dashboards púb
 - **Relatórios**: horários de pico, atividade por modo, mapa de operadores por estado, top destinos e indicativos, ficha de cada indicativo e exportação em CSV, com até 1 ano de histórico.
 - **Ligado 24h ou econômico**: parada automática escolhida no painel, botão **Parar** que desconecta de verdade, backup diário do banco.
 
-![Monitor: transmitindo agora, rodadas e atividade por modo](docs/monitor.png)
+![Monitor: transmitindo agora, rodadas e o player 🎧 ouvindo um TG](docs/monitor.png)
 
 <details>
 <summary>Mais prints</summary>
