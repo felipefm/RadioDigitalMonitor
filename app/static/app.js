@@ -108,6 +108,10 @@
     } else if (s.mode === 'stopped_idle') {
       banner.hidden = false;
       banner.textContent = 'Desconectado por inatividade — reconectando…';
+    } else if (s.bm_lag_s != null && s.bm_lag_s >= s.bm_lag_warn_s) {
+      banner.hidden = false;
+      const m = Math.round(s.bm_lag_s / 60);
+      banner.textContent = `O BrandMeister está entregando os câmbios com ~${m} min de atraso. O problema é do lado deles: enquanto durar, câmbios do BrandMeister podem não aparecer aqui. Os refletores seguem normais.`;
     } else banner.hidden = true;
     $('k-rate').textContent = running ? `${s.rate_kbps.toFixed(1)} KB/s` : '0 KB/s';
     $('k-today').textContent = `hoje: ${s.today_mb.toFixed(1)} MB` + (s.auto_minutes > 0 ? ` · auto-parar: ${s.auto_minutes} min` : ' · ligado 24h');
@@ -123,7 +127,9 @@
     for (const n of s.nets) {
       nets.append(el('div', { class: 'list-row' },
         el('span', {}, el('span', { class: 'sdot', style: `background:${stateColor[n.state] || '#6B7480'}` }), `${n.name} (${n.proto})`),
-        el('span', { class: 'mono muted' }, n.state)));
+        n.name === 'BrandMeister' && n.state === 'conectado' && s.bm_lag_s != null && s.bm_lag_s >= s.bm_lag_warn_s
+          ? el('span', { class: 'mono', style: 'color:#F5A524', title: 'Mediana do atraso dos inícios de câmbio nos últimos 2 min' }, `atrasado ~${Math.round(s.bm_lag_s / 60)} min`)
+          : el('span', { class: 'mono muted' }, n.state)));
     }
     for (const m of MODES.filter((x) => !isReady(x.key))) {
       nets.append(el('div', { class: 'list-row' },

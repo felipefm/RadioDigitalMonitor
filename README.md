@@ -96,6 +96,10 @@ A **Parada automática** é escolhida no seletor ao lado do botão Parar. A esco
 
 O card **Tráfego recebido** mostra a taxa atual e o total do dia. Com tudo ligado, o BrandMeister sozinho usa cerca de 10 KB/s, o o que dá perto de 0,45 GB/dia (cerca de 13 GB/mês) ligado 24h.
 
+### Aviso de BrandMeister atrasado
+
+Às vezes o próprio BrandMeister passa a entregar os câmbios com minutos de atraso. Como câmbios velhos são descartados (para não repetir sessões antigas), parece que o painel parou. O monitor mede o atraso de cada início de câmbio e, quando a mediana dos últimos 2 minutos passa de `BM_ATRASO_AVISO_S` (2 min), mostra um aviso no topo e "atrasado ~N min" em **Status das redes**. Some sozinho quando o feed normaliza.
+
 ### Backup do banco
 
 Todo dia às 3h (ou assim que o container subir, se perdeu a hora), o monitor faz uma cópia consistente do banco, compactada, em `/DATA/backup-sistema/RadioMonitor` no homelab. Ficam as 7 últimas cópias diárias (`diario-AAAA-MM-DD.db.gz`) e 4 semanais (`semanal-AAAA-MM-DD.db.gz`). O card **Status das redes** mostra quando foi o último backup.
@@ -126,6 +130,7 @@ docker compose start
 | `INDICATIVOS_VIGIADOS` | vazio | Lista inicial de vigiados, usada só na primeira vez. Depois a lista é editada no painel |
 | `AUTO_PARAR_MINUTOS` | `0` | Valor inicial da parada automática (`0` = nunca). Usado só enquanto ninguém mudou no painel |
 | `RETENCAO_DIAS` | `365` | Dias de histórico guardado (é o limite dos relatórios). Um ano fica perto de 100–150 MB |
+| `BM_ATRASO_AVISO_S` | `120` | A partir de quantos segundos de atraso do feed do BrandMeister o painel mostra o aviso |
 | `BACKUP_HORA` | `3` | Hora do backup diário do banco |
 | `BACKUP_DIR` | `/backup` | Pasta do backup dentro do container (no compose, ligada a `/DATA/backup-sistema/RadioMonitor`) |
 | `TZ` | `America/Sao_Paulo` | Fuso do container |

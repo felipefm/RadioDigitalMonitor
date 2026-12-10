@@ -10,7 +10,9 @@ O feed é mundial (sem filtro no servidor): o filtro é aplicado aqui.
 import asyncio
 import json
 import logging
+import statistics
 import time
+from collections import deque
 from fnmatch import fnmatch
 
 import aiohttp
@@ -70,6 +72,15 @@ class BrandMeister:
         self.tg_loaded = 0.0
         self.bytes_rx = 0             # bytes recebidos (aprox., conteúdo das mensagens)
         self.events_rx = 0
+        # atraso do feed: (quando chegou, segundos desde o início do câmbio) dos avisos de início ao vivo
+        self.lag_samples: deque[tuple[float, float]] = deque(maxlen=400)
+
+    @property
+    def lag_s(self) -> float | None:
+        """Mediana do atraso dos inícios de câmbio nos últimos 2 min (None = poucos dados)."""
+        cut = time.time() - 120
+        lags = [lag for t, lag in self.lag_samples if t >= cut]
+        return statistics.median(lags) if len(lags) >= 5 else None
 
     @property
     def state(self) -> str:
@@ -123,6 +134,9 @@ class BrandMeister:
                 p = json.loads(payload)
             except ValueError:
                 return
+            if msg.get("topic") == "LH" and p.get("Event") == "Session-Start" and p.get("Start"):
+                now = time.time()
+                self.lag_samples.append((now, max(0.0, now - p["Start"])))
             q = self.normalize(p)
             if q is None or not self.filter.accepts(q):
                 return
@@ -146,6 +160,7 @@ class BrandMeister:
                 continue
 
     async def stop(self) -> None:
+        self.lag_samples.clear()
         sio, self.sio = self.sio, None
         if sio is not None:
             try:

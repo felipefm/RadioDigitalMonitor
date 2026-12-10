@@ -32,6 +32,7 @@ def env_list(name: str, default: str = "") -> list[str]:
 DATA_DIR = Path(os.getenv("DATA_DIR", "./data"))
 AUTO_STOP_MIN = float(os.getenv("AUTO_PARAR_MINUTOS", "0"))   # valor inicial; depois vale o escolhido no painel
 AUTO_CHOICES = (0, 5, 10, 30, 60)                               # 0 = nunca (ligado 24h)
+BM_LAG_WARN_S = int(os.getenv("BM_ATRASO_AVISO_S", "120"))      # aviso de feed do BrandMeister atrasado
 RETENTION_DAYS = int(os.getenv("RETENCAO_DIAS", "365"))
 WATCH_SEED = env_list("INDICATIVOS_VIGIADOS")   # só na 1ª vez; depois a lista é editada no painel
 WATCH_MAX = 50
@@ -181,6 +182,8 @@ class Monitor:
             "auto_minutes": self.auto_min,
             "auto_choices": list(AUTO_CHOICES),
             "nets": [{"name": c.net, "proto": c.proto, "state": c.state} for c in self.collectors],
+            "bm_lag_s": round(lag) if (lag := self.bm.lag_s) is not None and self.bm.state == "conectado" else None,
+            "bm_lag_warn_s": BM_LAG_WARN_S,
             "modes_ready": ["DMR"] + (["D-STAR", "YSF", "M17"] if REFLECTORS else [])
                            + sorted({c.proto for c in self.reflectors if c.proto in ("P25", "NXDN")}),
             "modes": ALL_MODES,
