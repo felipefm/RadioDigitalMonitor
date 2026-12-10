@@ -185,7 +185,8 @@
         el('div', { class: 'who' }, [q.name, q.alias && q.alias !== q.call ? q.alias : ''].filter(Boolean).join(' · ') || '—'),
         el('div', { class: 'meta' },
           el('span', {}, `${q.net} → `, el('strong', {}, destText(q))),
-          el('span', {}, q.via || ''))));
+          el('span', {}, q.via || '')),
+        listenBtn(q.net, q.dest, destText(q), true) ? el('div', { class: 'tx-listen' }, listenBtn(q.net, q.dest, destText(q), true)) : null));
     }
     tickElapsed();
   }
@@ -424,6 +425,12 @@
     if (s < 86400) return `há ${Math.floor(s / 3600)} h ${pad(Math.floor(s / 60) % 60)} min`;
     return `há ${Math.floor(s / 86400)} d`;
   };
+  // 🎧 ouvir (BrandMeister, via listen.js)
+  const O = window.Ouvir;
+  const listenBtn = (net, dest, label, small) => {
+    const tg = O && net === 'BrandMeister' ? O.tgOf(dest) : 0;
+    return tg ? O.button(tg, label || dest, { small }) : null;
+  };
   const roundPeople = (r) => r.calls.filter((c) => incBridges || !c.bridge);
   const roundActive = (r) => roundPeople(r).filter((c) => c.recent);
   const roundShown = (r) => (!modeFilter.length || r.protos.some((p) => modeFilter.includes(p))) && roundActive(r).length >= 2;
@@ -461,7 +468,7 @@
         el('div', { class: 'round-h' },
           el('span', { class: 'round-dest' }, ...r.protos.map((p) => badge(p)), el('strong', {}, dest), r.dest_name ? el('span', { class: 'muted' }, ` · ${r.dest_name}`) : null,
             r.calling ? el('span', { class: 'calling-tag', title: 'TG de chamada: muita gente chama e sai para outro TG' }, 'chamada') : null),
-          el('span', { class: 'round-btns' }, callingBtn(r), favBtn(r.key))),
+          el('span', { class: 'round-btns' }, listenBtn(r.net, r.dest, r.dest_name ? `${r.dest} · ${r.dest_name}` : r.dest, true), callingBtn(r), favBtn(r.key))),
         el('div', { class: 'round-meta muted small' }, meta,
           talking.length ? el('span', { class: 'round-live' }, ' · ', el('span', { class: 'live-dot' }), `falando: ${talking.map((c) => c.call).join(', ')}`) : ` · último câmbio ${ago(r.last)}`),
         el('div', { class: 'round-calls' }, ...active.map((c) => el('span', { class: 'round-call' + (c.live ? ' live' : '') + (watch.includes(baseCall(c.call)) ? ' watched' : ''), title: c.name || '' },
@@ -482,7 +489,18 @@
       const del = el('button', { class: 'icon-btn', type: 'button', title: 'Tirar dos favoritos', 'aria-label': `Tirar ${favLabel(k)} dos favoritos`,
         onclick: () => { if (confirm(`Tirar ${favLabel(k)} dos favoritos?`)) send({ cmd: 'fav_remove', key: k }); } }, '✕');
       box.append(el('div', { class: 'watch-row' + (r ? ' onair' : '') },
-        el('span', { class: 'wdot' }), el('span', { class: 'mono wcall fav-name' }, favLabel(k)), el('span', { class: 'wst' }, txt), mute, del));
+        el('span', { class: 'wdot' }), el('span', { class: 'mono wcall fav-name' }, favLabel(k)), el('span', { class: 'wst' }, txt),
+        listenBtn(...k.split('|'), favLabel(k), true), mute, del));
+    }
+    // ouvir todos os TGs favoritos do BrandMeister de uma vez
+    const favTgs = O ? favs.map((k) => { const [n, d] = k.split('|'); return n === 'BrandMeister' ? { tg: O.tgOf(d), label: favLabel(k) } : null; }).filter((x) => x && x.tg) : [];
+    const all = $('listen-favs');
+    all.hidden = favTgs.length < 2;
+    if (favTgs.length >= 2) {
+      const on = favTgs.slice(0, O.MAX_TGS).every((x) => O.has(x.tg));
+      all.textContent = on ? '🎧 Ouvindo os favoritos' : `🎧 Ouvir os favoritos${favTgs.length > O.MAX_TGS ? ` (os ${O.MAX_TGS} primeiros)` : ''}`;
+      all.classList.toggle('on', on);
+      all.onclick = () => { if (on) favTgs.forEach((x) => O.remove(x.tg)); else O.setMany(favTgs); };
     }
   }
   function noteRounds() {
@@ -619,6 +637,14 @@
     $('clock').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
     tickElapsed();
   }, 1000);
+  // player: quem está falando (ID DMR → indicativo) e redesenho dos botões 🎧
+  if (O) {
+    O.setResolver((id) => {
+      const q = live.find((x) => x.src_id === id) || heard.find((x) => x.src_id === id);
+      return q && q.call && q.call !== String(id) ? { call: q.call, name: q.name || '' } : null;
+    });
+    O.onChange(() => { renderLive(); renderRounds(); renderFavs(); });
+  }
   renderChips();
   renderHeard();
   connect();

@@ -10,6 +10,7 @@ Não precisa de hotspot nem de rádio. Os dados vêm dos feeds e dashboards púb
 - **Filtro por modo**: marque um ou vários modos (DMR, D-STAR, YSF…).
 - **Indicativos vigiados**: alerta visual e sonoro quando alguém da sua lista aparece.
 - **Rodadas agora** e **destinos favoritos**: onde tem gente conversando, com alerta quando começa uma rodada num TG ou módulo favorito.
+- **🎧 Ouvir**: escute os TGs do BrandMeister no próprio painel, até 5 ao mesmo tempo.
 - **Balão do indicativo**: clique num indicativo para ver o resumo dos últimos 30 dias, vigiar, abrir a ficha ou o QRZ.
 - **Relatórios**: horários de pico, atividade por modo, mapa de operadores por estado, top destinos e indicativos, ficha de cada indicativo e exportação em CSV, com até 1 ano de histórico.
 - **Ligado 24h ou econômico**: parada automática escolhida no painel, botão **Parar** que desconecta de verdade, backup diário do banco.
@@ -96,6 +97,22 @@ Card no Monitor com os destinos (TG ou módulo de refletor) onde **2 ou mais pes
 ### Destinos favoritos
 
 TGs do BrandMeister (`724`, `TG 7248890`) ou módulos de refletor (`XLX026 C`) que você quer acompanhar. Quando **começa uma rodada** num favorito, toca um alerta próprio (três notas de marimba, diferente do alerta de indicativo). O 🔔 silencia aquele destino até meia-noite. Favoritar um destino que já está em rodada não toca: avisa a próxima. TGs favoritos passam pelo filtro do BrandMeister mesmo fora de `FILTRO_TG`/`FILTRO_ID_ORIGEM`. A lista fica salva no servidor.
+
+### 🎧 Ouvir os TGs
+
+Os TGs do BrandMeister têm um botão **🎧 Ouvir** em *Transmitindo agora*, *Rodadas agora* e *Destinos favoritos*. Com dois ou mais favoritos, aparece também **🎧 Ouvir os favoritos**. O áudio toca no próprio painel, numa barra no rodapé:
+- quem está falando, com indicativo e nome;
+- o nível do áudio, o volume e o **🔊 Reforço** (Desligado, Leve +10 dB, Médio +18 dB ou Forte +27 dB): um compressor que sobe quem fala baixo sem estourar quem fala alto (fica salvo no navegador);
+- os TGs que você está ouvindo, com ✕ para tirar cada um;
+- **Parar**, que desliga tudo.
+
+Dá para ouvir **até 5 TGs ao mesmo tempo**.
+
+- O áudio vem do mesmo serviço do [BrandMeister Hoseline](https://hose.brandmeister.network/): o servidor do BrandMeister já decodifica a voz e o navegador conecta direto lá. O servidor do painel não participa, não precisa de codec nem de senha.
+- Gasta uns 8 KB/s só enquanto alguém fala, e só enquanto você estiver ouvindo.
+- É um serviço do BrandMeister sem documentação pública: se mudarem, o botão pode parar de funcionar até ser ajustado. O resto do painel não é afetado.
+- Só BrandMeister (DMR). Refletores XLX/REF/YSF não têm áudio público.
+- Só ouvir. Para falar, use um app como DroidStar ou VoxDMR.
 
 ### Alerta sonoro
 
@@ -194,6 +211,7 @@ app/
   backup.py       backup diário do banco (gzip, 7 diários + 4 semanais)
   radioid.py      estado (UF) de cada operador pela base do RadioID.net
   static/         painel e relatórios (HTML/CSS/JS puro, sem dependências)
+    listen.js     player 🎧 dos TGs do BrandMeister (áudio do Hoseline)
 data/             banco SQLite (volume do Docker, fora do git)
 ```
 
