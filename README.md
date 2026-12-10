@@ -179,3 +179,14 @@ uvicorn app.main:app --port 8080
 ```
 
 O banco fica em `./data/radio-monitor.db`. Para apontar para outro lugar, use `DATA_DIR`.
+
+## Licença
+
+Copyright (c) 2026 Felipe FM (PU1JQD). Distribuído sob a **[PolyForm Strict License 1.0.0](LICENSE.md)**.
+
+Resumo (informativo; vale o texto oficial em inglês do `LICENSE.md`):
+
+- **Pode** usar para fins **não comerciais** (uso pessoal, estudo, radioamadorismo, entidades sem fins lucrativos), mantendo o aviso de copyright acima.
+- **Não pode**, sem autorização por escrito do autor: modificar o código, criar trabalhos derivados, redistribuir cópias ou fazer qualquer uso comercial.
+
+Para pedir autorização (modificar, redistribuir ou uso comercial), abra uma *issue* neste repositório.
