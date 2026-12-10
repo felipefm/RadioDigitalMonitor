@@ -104,8 +104,12 @@ footer{text-align:center}
 .auto-pick{display:inline-flex;align-items:center;gap:2px;white-space:nowrap}
 .auto-pick select{min-height:36px}
 /* balão do indicativo */
-.call-link{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;text-align:left;border-radius:4px;text-decoration:underline dotted transparent;text-underline-offset:3px}
-.call-link:hover{text-decoration-color:var(--muted)}
+.call-link{background:none;border:0;padding:0;margin:0;font:inherit;color:var(--blue);cursor:pointer;text-align:left;border-radius:4px;display:inline-flex;align-items:center;gap:5px;text-decoration:none;transition:color .15s}
+.call-link::after{content:"i";display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;flex:none;border:1.5px solid currentColor;border-radius:50%;font:italic 700 9px/1 Georgia,serif;color:var(--muted);opacity:.85;transition:color .15s,opacity .15s}
+.call-link:hover::after{color:var(--blue);opacity:1}
+.tx .call-link::after{width:16px;height:16px;font-size:11px}
+.call-link:hover{color:#A9CDFF}
+.heard tr.watched .call-link,.watch-row.onair .call-link{color:var(--watch)}
 .call-link:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .pop{position:absolute;z-index:50;width:340px;max-width:calc(100vw - 16px);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:0 12px 32px #000a;color:var(--text);font-size:13px}
 .pop.sheet{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;max-width:none;max-height:80vh;overflow:auto;border-radius:14px 14px 0 0}
