@@ -134,11 +134,11 @@
   async function load() {
     const my = ++seq;
     try {
-      const [res, calor, modos, dest, calls, novos] = await Promise.all([
-        get('resumo'), get('calor'), get('modos'), get('destinos'), get('indicativos', { ordem }), get('novos')]);
+      const [res, calor, modos, dest, calls, novos, estados] = await Promise.all([
+        get('resumo'), get('calor'), get('modos'), get('destinos'), get('indicativos', { ordem }), get('novos'), get('estados')]);
       if (my !== seq) return;
       renderResumo(res); renderHeat(calor); renderStack(modos);
-      lastDest = dest; renderDest(); lastCalls = calls; renderCalls(); renderNew(novos, res.desde);
+      lastDest = dest; renderDest(); lastCalls = calls; renderCalls(); renderNew(novos, res.desde); renderMap(estados);
       $('ficha-list').replaceChildren(...calls.slice(0, 50).map((c) => el('option', { value: c.indicativo })));
       if (fichaCall) loadFicha(fichaCall, false);
     } catch (e) {
@@ -177,6 +177,45 @@
     }
     const lg = $('heat-legend'); lg.replaceChildren('menos', el('i', { style: 'background:#1F252E' }), ...HEAT.map((c) => el('i', { style: `background:${c}` })), 'mais');
     if (!max) lg.replaceChildren('Sem câmbios no período.');
+  }
+
+  // 7. operadores por estado (mapa)
+  let geo = null;
+  const svgEl = (tag, props = {}) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(props)) e.setAttribute(k, v); return e; };
+  async function renderMap(d) {
+    if (!geo) { try { geo = await (await fetch('brasil-uf.json')).json(); } catch { $('map').textContent = 'Não foi possível carregar o mapa.'; return; } }
+    const by = Object.fromEntries(d.estados.map((x) => [x.uf, x]));
+    const max = Math.max(0, ...d.estados.map((x) => x.operadores));
+    // escala logarítmica em 5 faixas (SP sozinho achataria uma escala linear)
+    const edges = [0, 1, 2, 3, 4, 5].map((i) => (i === 0 ? 0 : Math.round(Math.pow(max, i / 5))));
+    const bin = (n) => { if (!n) return null; for (let i = 1; i <= 5; i++) if (n <= edges[i]) return HEAT[i - 1]; return HEAT[4]; };
+    const svg = svgEl('svg', { viewBox: `0 0 ${geo.w} ${geo.h}`, class: 'map-svg', role: 'img', 'aria-label': 'Mapa do Brasil: operadores por estado' });
+    for (const u of geo.ufs) {
+      const x = by[u.uf], n = x ? x.operadores : 0, c = bin(n);
+      const p = svgEl('path', { d: u.d, class: 'uf', fill: c || '#1F252E', 'aria-label': `${u.nome}: ${n} operadores` });
+      hover(p, (node) => showTip(node, `${u.nome} (${u.uf})`, [['operadores', nf(n)], ['câmbios', nf(x ? x.cambios : 0)]]));
+      svg.append(p);
+    }
+    $('map').replaceChildren(svg);
+    const lg = $('map-legend');
+    if (!max) lg.replaceChildren('Sem operadores com estado conhecido no período.');
+    else {
+      const ranges = [];
+      for (let i = 1; i <= 5; i++) {
+        const lo = edges[i - 1] + 1, hi = edges[i];
+        if (hi >= lo) ranges.push(el('span', {}, el('i', { style: `background:${HEAT[i - 1]}` }), lo === hi ? nf(lo) : `${nf(lo)}–${nf(hi)}`));
+      }
+      lg.replaceChildren(el('span', {}, el('i', { style: 'background:#1F252E' }), '0'), ...ranges);
+    }
+    const tmax = Math.max(1, max);
+    $('t-uf').replaceChildren(...(d.estados.length ? d.estados.map((x, i) => el('tr', {},
+      el('td', { class: 'muted mono' }, `${i + 1}`), el('td', {}, el('strong', {}, x.uf), el('span', { class: 'muted' }, ` · ${x.nome}`)),
+      el('td', { class: 'num' }, inbar(x.operadores, tmax)), el('td', { class: 'num muted' }, nf(x.cambios))))
+      : [el('tr', {}, el('td', { colspan: '4', class: 'muted' }, 'Nenhum operador com estado conhecido no período.'))]));
+    const pct = d.operadores ? Math.round((d.sem_estado.operadores / d.operadores) * 100) : 0;
+    $('map-note').textContent = d.operadores
+      ? `${nf(d.com_estado)} de ${nf(d.operadores)} operadores com estado identificado pelo RadioID.net; ${nf(d.sem_estado.operadores)} (${pct}%) sem estado conhecido ficam de fora do mapa.`
+      : '';
   }
 
   // 5. atividade por modo (barras empilhadas)

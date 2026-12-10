@@ -70,3 +70,15 @@ table.rep{width:100%;border-collapse:collapse;font-size:13px}
 .tip .r span:first-child{display:inline-flex;align-items:center;gap:6px;color:var(--soft)}
 .tip i{width:8px;height:8px;border-radius:2px;display:inline-block}
 .rep td.name{max-width:190px;overflow:hidden;text-overflow:ellipsis}
+/* mapa por estado */
+.card.wide{grid-column:1/-1}
+.map-wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:start}
+@media (max-width:860px){.map-wrap{grid-template-columns:1fr}}
+.map{max-width:520px;margin:0 auto}
+.map-svg{width:100%;height:auto;display:block}
+.map-svg .uf{stroke:var(--panel);stroke-width:1.5;stroke-linejoin:round;outline:none;cursor:default}
+.map-svg .uf:hover,.map-svg .uf:focus-visible{stroke:var(--text);stroke-width:2}
+.map-legend{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:10px}
+.map-legend span{display:inline-flex;align-items:center;gap:5px}
+.map-legend i{width:14px;height:14px;border-radius:3px;display:inline-block}
+.map-table{max-height:430px}

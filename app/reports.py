@@ -102,6 +102,32 @@ class Reports:
         return {"escala": escala, "linhas": rows}
 
     # 6. indicativos vistos pela primeira vez no período (dentro do histórico guardado)
+    def estados(self, de, ate, modos, uf_of, base, ufs: dict, pontes=True):
+        """Operadores diferentes por estado (UF do RadioID), e quantos não têm estado conhecido."""
+        w, a = self._where(de, ate, modos, pontes)
+        rows = self._q(f"SELECT src_id, call, COUNT(*) n FROM qso WHERE {w} GROUP BY src_id, call", a)
+        ops: dict[str, set] = {}
+        camb: dict[str, int] = {}
+        sem: set = set()
+        sem_n = 0
+        for r in rows:
+            b = base(r["call"] or "")
+            has_call = any(ch.isalpha() for ch in b)
+            key = b if has_call else f"id:{r['src_id']}"
+            uf = uf_of(r["src_id"], b if has_call else "")
+            if uf:
+                ops.setdefault(uf, set()).add(key)
+                camb[uf] = camb.get(uf, 0) + r["n"]
+            else:
+                sem.add(key)
+                sem_n += r["n"]
+        com = set().union(*ops.values()) if ops else set()
+        sem -= com
+        est = sorted(({"uf": uf, "nome": ufs.get(uf, uf), "operadores": len(v), "cambios": camb[uf]}
+                      for uf, v in ops.items()), key=lambda x: (-x["operadores"], -x["cambios"]))
+        return {"estados": est, "operadores": len(com) + len(sem), "com_estado": len(com),
+                "sem_estado": {"operadores": len(sem), "cambios": sem_n}}
+
     def novos(self, de, ate, modos, limite=200, pontes=True):
         mw, ma = "", []
         if modos:

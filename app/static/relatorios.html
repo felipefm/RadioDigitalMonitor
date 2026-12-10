@@ -59,6 +59,24 @@
     <div id="stack" class="stack-wrap"></div>
   </section>
 
+  <section class="card wide">
+    <div class="sec-head"><h2>Operadores por estado</h2><button class="btn sm" type="button" data-csv="estados">CSV</button></div>
+    <div class="muted small rep-sub">Operadores diferentes no período, pelo estado cadastrado no RadioID.net</div>
+    <div class="map-wrap">
+      <div>
+        <div id="map" class="map"></div>
+        <div id="map-legend" class="map-legend small muted"></div>
+      </div>
+      <div class="table-box short map-table">
+        <table class="rep">
+          <thead><tr><th>#</th><th>Estado</th><th class="num">Operadores</th><th class="num">Câmbios</th></tr></thead>
+          <tbody id="t-uf"></tbody>
+        </table>
+      </div>
+    </div>
+    <div id="map-note" class="muted small" style="margin-top:10px"></div>
+  </section>
+
   <section class="card">
     <div class="sec-head"><h2>Top destinos</h2><button class="btn sm" type="button" data-csv="destinos">CSV</button></div>
     <div class="table-box"><table class="rep"><thead><tr><th>Destino</th><th>Rede</th><th>Modo</th><th class="num">Câmbios</th><th class="num">Indicativos</th><th class="num">Tempo no ar</th></tr></thead><tbody id="t-dest"></tbody></table></div>

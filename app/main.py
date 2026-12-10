@@ -19,6 +19,7 @@ from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 
 from .backup import Backup
+from .radioid import UFS, RadioId
 from .brandmeister import BrandMeister, Filter, base_call
 from .reflectors import make_collectors
 from .reports import Reports
@@ -59,6 +60,7 @@ class Monitor:
     def __init__(self):
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         self.store = Store(str(DATA_DIR / "radio-monitor.db"))
+        self.radioid = RadioId(DATA_DIR)   # estado de cada operador (mapa dos relatórios)
         self.backup = Backup(str(DATA_DIR / "radio-monitor.db"), os.getenv("BACKUP_DIR", "/backup"),
                              hour=int(os.getenv("BACKUP_HORA", "3")))
         self.store.mark_bridges(BRIDGE_IDS, BRIDGE_CALLS)
@@ -344,7 +346,7 @@ class Monitor:
             tick += 1
             now = time.time()
             # tráfego
-            total_rx = sum(c.bytes_rx for c in self.collectors)
+            total_rx = sum(c.bytes_rx for c in self.collectors) + self.radioid.bytes_rx
             delta = max(0, total_rx - self._last_bytes)
             self._last_bytes = total_rx
             self.rate_kbps = self.rate_kbps * 0.7 + (delta / 1024) * 0.3
@@ -385,6 +387,8 @@ class Monitor:
                 self.store.set(f"bytes:{self.day}", str(self.bytes_today))
             if tick % 3600 == 0:
                 self.store.prune(RETENTION_DAYS)
+            if tick % 60 == 10 and self.radioid.stale():
+                asyncio.create_task(self.radioid.refresh())
             if tick % 60 == 30 and self.backup.due():
                 await asyncio.to_thread(self.backup.run)
             # parada automática por inatividade
@@ -518,6 +522,9 @@ def relatorio(nome: str, de: int, ate: int, modos: str = "", indicativo: str = "
         data = rows = reports.indicativos(de, ate, ms, ordem, pontes=p)
     elif nome == "modos":
         data = reports.modos(de, ate, ms, p); rows = data["linhas"]
+    elif nome == "estados":
+        data = reports.estados(de, ate, ms, monitor.radioid.uf_of, base_call, UFS, pontes=p)
+        rows = data["estados"]
     elif nome == "novos":
         data = rows = reports.novos(de, ate, ms)
     elif nome == "ficha":

@@ -90,6 +90,10 @@ Aba **Relatórios** (`/relatorios.html`). Ela só lê o histórico guardado: abr
 
 Os rankings de pessoas ignoram registros que só têm o DMR ID, sem indicativo conhecido, e as pontes/repetidoras (`PONTES_DMR_ID` e `PONTES_INDICATIVOS`). Em Top destinos, o TG mostra quantos câmbios vieram "via ponte".
 
+### Operadores por estado (mapa)
+
+Card nos Relatórios com o mapa do Brasil colorido pela quantidade de **operadores diferentes** no período, mais o ranking por estado (com CSV). O estado vem da base pública do [RadioID.net](https://radioid.net) (`user.csv`, ~17 MB, baixada uma vez por dia; só os ~7 mil cadastros brasileiros ficam em `data/radioid-br.csv`). Procura pelo DMR ID e, nos refletores, pelo indicativo. Quem não tem cadastro com estado fica de fora do mapa; o rodapé do card diz quantos. A escala é logarítmica em 5 faixas, para São Paulo não apagar o resto. Contorno dos estados: malha do IBGE (`static/brasil-uf.json`).
+
 ### Parar / automático
 
 | Situação | Comportamento |
@@ -159,6 +163,7 @@ app/
   store.py        SQLite: chamadas encerradas e configurações
   reports.py      consultas dos relatórios (só leitura)
   backup.py       backup diário do banco (gzip, 7 diários + 4 semanais)
+  radioid.py      estado (UF) de cada operador pela base do RadioID.net
   static/         painel e relatórios (HTML/CSS/JS puro, sem dependências)
 data/             banco SQLite (volume do Docker, fora do git)
 ```
