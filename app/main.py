@@ -36,6 +36,9 @@ BM_LAG_WARN_S = int(os.getenv("BM_ATRASO_AVISO_S", "120"))      # aviso de feed 
 RETENTION_DAYS = int(os.getenv("RETENCAO_DIAS", "365"))
 WATCH_SEED = env_list("INDICATIVOS_VIGIADOS")   # só na 1ª vez; depois a lista é editada no painel
 WATCH_MAX = 50
+FAV_MAX = 30
+ROUND_GAP_S = 300     # rodada: 2+ indicativos no mesmo destino sem pausa maior que isso
+FAV_RE = re.compile(r"[A-Za-z0-9 .-]{2,24}\|[A-Za-z0-9 .-]{2,24}")
 # DMR IDs que retransmitem outras pessoas (ponte/repetidora): o BrandMeister só mostra o ID da ponte
 BRIDGE_IDS = sorted({int(x) for x in env_list("PONTES_DMR_ID") if x.isdigit()})
 BRIDGE_CALLS = sorted({base_call(x) for x in env_list("PONTES_INDICATIVOS")} - {""})
@@ -62,6 +65,14 @@ class Monitor:
         saved = self.store.get("watch")
         self.watch: list[str] = json.loads(saved) if saved else sorted({base_call(c) for c in WATCH_SEED} - {""})
         self.flt = Filter(env_list("FILTRO_TG", "724*"), env_list("FILTRO_ID_ORIGEM", "724"), self.watch)
+        saved = self.store.get("favs")
+        self.favs: list[str] = json.loads(saved) if saved else []
+        self.flt.set_favs(self._fav_tgs())
+        # rodadas: chave "rede|destino" -> {first, last, n, calls{...}}
+        self.rounds: dict[str, dict] = {}
+        for q in self.store.since(time.time() - ROUND_GAP_S):
+            self.track_round(q)
+        self.rounds_sent = ""
         self.bm = BrandMeister(self.on_qso, self.flt)
         self.reflectors = make_collectors(REFLECTORS, G4KLX_REFLECTORS, self.on_qso, REFLECTOR_POLL_S)
         self.collectors = [self.bm, *self.reflectors]
@@ -165,6 +176,7 @@ class Monitor:
                         return
                 entries.append({"stop": q["stop"], "nets": {q["net"]}})
             self.store.add_qso(q)
+            self.track_round(q)
             if backfill:
                 self.history_dirty = True
             else:
@@ -230,6 +242,90 @@ class Monitor:
         self.flt.set_watch(self.watch)
         await self.send_stats()
 
+    # ---------- rodadas e destinos favoritos ----------
+    @staticmethod
+    def dest_key(q: dict) -> str:
+        return f"{q['net']}|{q['dest']}"
+
+    def track_round(self, q: dict) -> None:
+        stop = q.get("stop") or q.get("start") or 0
+        if not q.get("dest") or time.time() - stop > ROUND_GAP_S:
+            return
+        key = self.dest_key(q)
+        r = self.rounds.get(key)
+        if r is None or stop - r["last"] > ROUND_GAP_S:
+            r = self.rounds[key] = {"key": key, "rid": f"{key}@{int(stop)}", "net": q["net"], "dest": q["dest"], "dest_name": q.get("dest_name") or "",
+                                    "first": q.get("start") or stop, "last": stop, "n": 0, "protos": set(),
+                                    "calls": {}, "ids": {}}
+        ck = q["call"].upper()
+        prev = r["ids"].get(q["id"])
+        if prev == ck:
+            return   # mesma sessão de novo (2º fim do BrandMeister, carga inicial do refletor)
+        if prev is not None:   # a sessão ganhou o indicativo depois: tira do ID antigo
+            old = r["calls"].get(prev)
+            if old:
+                old["n"] -= 1
+                if old["n"] <= 0:
+                    del r["calls"][prev]
+        else:
+            r["n"] += 1
+        r["ids"][q["id"]] = ck
+        r["first"] = min(r["first"], q.get("start") or stop)
+        r["last"] = max(r["last"], stop)
+        r["protos"].add(q["proto"])
+        r["dest_name"] = r["dest_name"] or q.get("dest_name") or ""
+        c = r["calls"].setdefault(ck, {"call": q["call"], "name": "", "bridge": 0, "n": 0, "last": 0})
+        c["n"] += 1
+        c["last"] = max(c["last"], stop)
+        c["name"] = q.get("name") or c["name"]
+        c["bridge"] = q.get("bridge", 0)
+
+    def rounds_list(self) -> list[dict]:
+        now = time.time()
+        live_by_key: dict[str, list[dict]] = {}
+        for q in self.live.values():
+            live_by_key.setdefault(self.dest_key(q), []).append(q)
+        out = []
+        for key, r in list(self.rounds.items()):
+            lv = live_by_key.get(key, [])
+            if now - r["last"] > ROUND_GAP_S and not lv:
+                del self.rounds[key]
+                continue
+            calls = {k: dict(v) for k, v in r["calls"].items()}
+            for q in lv:   # quem está falando agora já conta como participante
+                c = calls.setdefault(q["call"].upper(), {"call": q["call"], "name": q.get("name") or "",
+                                                         "bridge": q.get("bridge", 0), "n": 0, "last": 0})
+                c["live"] = 1
+            if len(calls) < 2:
+                continue
+            out.append({"key": key, "rid": r["rid"], "net": r["net"], "dest": r["dest"], "dest_name": r["dest_name"],
+                        "protos": sorted(r["protos"] | {q["proto"] for q in lv}), "first": r["first"],
+                        "last": int(now) if lv else r["last"], "n": r["n"],
+                        "calls": sorted(calls.values(), key=lambda c: (-c.get("live", 0), -c["last"]))})
+        out.sort(key=lambda x: -x["last"])
+        return out
+
+    def rounds_msg(self) -> dict:
+        return {"type": "rounds", "items": self.rounds_list(), "favs": self.favs,
+                "fav_last": self.store.last_on(self.favs)}
+
+    def _fav_tgs(self) -> set[int]:
+        out = set()
+        for k in self.favs:
+            net, _, dest = k.partition("|")
+            if net == BrandMeister.net:
+                m = re.fullmatch(r"TG (\d+)", dest)
+                if m:
+                    out.add(int(m.group(1)))
+        return out
+
+    async def set_favs(self, favs: list[str]) -> None:
+        self.favs = sorted(set(favs))
+        self.store.set("favs", json.dumps(self.favs))
+        self.flt.set_favs(self._fav_tgs())
+        self.rounds_sent = ""
+        await self.broadcast(self.rounds_msg())
+
     def live_list(self) -> list[dict]:
         return sorted(self.live.values(), key=lambda q: q["start"])
 
@@ -276,6 +372,12 @@ class Monitor:
                 self.bm_stopped = {i: v for i, v in self.bm_stopped.items() if v[0] > cut}
                 self.recent_calls = {c: kept for c, es in self.recent_calls.items()
                                      if (kept := [e for e in es if e["stop"] > cut])}
+            if tick % 2 == 0 and self.clients:
+                msg = self.rounds_msg()
+                sig = json.dumps([msg["items"], msg["favs"], msg["fav_last"]], sort_keys=True, default=str)
+                if sig != self.rounds_sent:
+                    self.rounds_sent = sig
+                    await self.broadcast(msg)
             if tick % 5 == 0:
                 await self.broadcast({"type": "status", **self.status()})
                 await self.send_stats()
@@ -300,6 +402,7 @@ class Monitor:
             asyncio.create_task(self.set_mode("running"))
         await ws.send_json({"type": "status", **self.status()})
         await ws.send_json({"type": "live", "items": self.live_list()})
+        await ws.send_json(self.rounds_msg())
         try:
             while True:
                 msg = await ws.receive_json()
@@ -312,6 +415,16 @@ class Monitor:
                     limit = max(1, min(HISTORY_MAX, int(msg.get("limit") or 12)))
                     await ws.send_json({"type": "history", "items": self.store.recent(limit, modes, bridges)})
                     await ws.send_json({"type": "stats", **self.stats(modes, bridges)})
+                elif cmd in ("fav_add", "fav_remove"):
+                    k = str(msg.get("key") or "").strip()
+                    if not FAV_RE.fullmatch(k):
+                        await ws.send_json({"type": "fav_error", "msg": "Destino inválido. Ex.: TG 724 ou XLX026 C"})
+                    elif cmd == "fav_remove":
+                        await self.set_favs([f for f in self.favs if f != k])
+                    elif len(self.favs) >= FAV_MAX and k not in self.favs:
+                        await ws.send_json({"type": "fav_error", "msg": f"Limite de {FAV_MAX} favoritos."})
+                    else:
+                        await self.set_favs([*self.favs, k])
                 elif cmd in ("watch_add", "watch_remove"):
                     c = base_call(str(msg.get("call") or ""))
                     if cmd == "watch_remove":

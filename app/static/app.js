@@ -53,6 +53,7 @@
 
   // indicativos vigiados (lista vem do servidor; comparação pelo indicativo base)
   let watch = [];
+  let rounds = [], favs = [], favLast = {}, roundsInit = false;   // rodadas e destinos favoritos
   const baseCall = (c) => (String(c || '').toUpperCase().split(/[\/\-\s]+/).find(Boolean) || '');
   // ponte/repetidora: o ID retransmite outras pessoas, então não é "o vigiado falando"
   const watchedOf = (q) => { if (q.bridge) return null; const b = baseCall(q.call); return watch.includes(b) ? b : null; };
@@ -82,6 +83,15 @@
       case 'history': heard = m.items; renderHeard(); break;
       case 'refresh': sendHistory(); break;
       case 'error': showWatchMsg(m.msg); break;
+      case 'rounds': {
+        const added = (m.favs || []).filter((k) => !favs.includes(k));
+        rounds = m.items; favs = m.favs || []; favLast = m.fav_last || {};
+        // favoritar um destino que já está em rodada não toca: só a próxima rodada avisa
+        for (const r of rounds) if (added.includes(r.key) && roundsInit) seenRounds.add(r.rid);
+        noteRounds(); renderRounds(); renderFavs(); updateSoundUI();
+        break;
+      }
+      case 'fav_error': showFavMsg(m.msg); break;
       case 'heard':
         noteWatched(m.item);
         if (!passes(m.item)) break;
@@ -261,14 +271,14 @@
     b.onclick = () => {
       incBridges = !incBridges;
       localStorage.setItem('incPontes', incBridges ? '1' : '0');
-      renderChips(); renderLive(); sendHistory();
+      renderChips(); renderLive(); renderRounds(); sendHistory();
     };
     return b;
   }
   function setFilter(f) {
     modeFilter = f.length === MODES.length ? [] : MODES.map((m) => m.key).filter((k) => f.includes(k));
     localStorage.setItem('modeFilter', JSON.stringify(modeFilter));
-    renderChips(); renderLive();
+    renderChips(); renderLive(); renderRounds();
     sendHistory();   // servidor devolve Last Heard e estatísticas já filtrados
   }
 
@@ -344,24 +354,37 @@
   const soundReady = () => !!actx && actx.state === 'running';
   function updateSoundUI() {
     const ready = soundReady();
-    $('sound-banner').hidden = ready || !watch.length;
+    $('sound-banner').hidden = ready || (!watch.length && !favs.length);
     const st = $('sound-state');
     st.textContent = ready ? '· som ativo' : '· som bloqueado — clique na página';
     st.style.color = ready ? '' : 'var(--watch)';
   }
   function unlock() {
     const a = audio(); if (!a) return;
-    const go = () => { updateSoundUI(); if (pending && soundReady()) { pending = false; playAlert(); } };
+    const go = () => { updateSoundUI(); if (pending && soundReady()) { const k = pending; pending = false; playAlert(k === 'tg' ? 'tg' : 'call'); } };
     if (a.state !== 'running') a.resume().then(go, go); else go();
   }
   window.addEventListener('pointerdown', unlock); window.addEventListener('keydown', unlock);
   $('sound-banner').onclick = unlock;
   audio();   // alguns navegadores já liberam o som para sites visitados com frequência
   // "kssh" de squelch + a letra K em CW (−·− = "câmbio, pode falar") + dois toques subindo.
-  function playAlert() {
+  function playAlert(kind = 'call') {
     const a = audio(); if (!a) return;
     const t0 = a.currentTime + 0.05, out = a.createGain();
     out.gain.value = 0.35; out.connect(a.destination);
+    if (kind === 'tg') {
+      // rodada num destino favorito: três notas de "marimba" subindo, duas vezes (diferente do alerta de indicativo)
+      for (let rep = 0; rep < 2; rep++) {
+        [784, 988, 1319].forEach((f, i) => {
+          const at = t0 + rep * 0.55 + i * 0.13, o = a.createOscillator(), o2 = a.createOscillator(), g = a.createGain();
+          o.frequency.value = f; o2.frequency.value = f * 4; o2.type = 'sine';
+          g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.7, at + 0.005); g.gain.exponentialRampToValueAtTime(0.001, at + 0.35);
+          const g2 = a.createGain(); g2.gain.value = 0.15; o2.connect(g2).connect(g);
+          o.connect(g); g.connect(out); o.start(at); o2.start(at); o.stop(at + 0.4); o2.stop(at + 0.4);
+        });
+      }
+      return;
+    }
     // squelch
     const len = Math.floor(a.sampleRate * 0.12), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
@@ -388,6 +411,92 @@
     }
   }
   $('test-sound').onclick = () => { unlock(); playAlert(); };
+  $('test-sound-tg').onclick = () => { unlock(); playAlert('tg'); };
+
+  // ---------- rodadas e destinos favoritos ----------
+  const seenRounds = new Set();
+  const favLabel = (k) => { const [net, dest] = k.split('|'); return net === 'BrandMeister' || dest.startsWith(net) ? dest : `${net} · ${dest}`; };
+  const isFavMuted = (k) => localStorage.getItem('mutefav:' + k) === today();
+  const ago = (ts) => {
+    const s = Math.max(0, Date.now() / 1000 - ts);
+    if (s < 60) return 'agora';
+    if (s < 3600) return `há ${Math.floor(s / 60)} min`;
+    if (s < 86400) return `há ${Math.floor(s / 3600)} h ${pad(Math.floor(s / 60) % 60)} min`;
+    return `há ${Math.floor(s / 86400)} d`;
+  };
+  const roundPeople = (r) => r.calls.filter((c) => incBridges || !c.bridge);
+  const roundShown = (r) => (!modeFilter.length || r.protos.some((p) => modeFilter.includes(p))) && roundPeople(r).length >= 2;
+  function favBtn(key) {
+    const on = favs.includes(key);
+    return el('button', { class: 'icon-btn fav-btn' + (on ? ' on' : ''), type: 'button',
+      title: on ? 'Tirar dos favoritos' : 'Adicionar aos favoritos (alerta quando começar uma rodada)',
+      'aria-label': on ? `Tirar ${favLabel(key)} dos favoritos` : `Favoritar ${favLabel(key)}`,
+      onclick: () => {
+        if (!on) send({ cmd: 'fav_add', key });
+        else if (confirm(`Tirar ${favLabel(key)} dos favoritos?`)) send({ cmd: 'fav_remove', key });
+      } }, on ? '★' : '☆');
+  }
+  function renderRounds() {
+    const box = $('rounds'); box.replaceChildren();
+    const shown = rounds.filter(roundShown);
+    $('rounds-empty').hidden = shown.length > 0;
+    for (const r of shown) {
+      const people = roundPeople(r), talking = people.filter((c) => c.live);
+      const dest = r.net === 'BrandMeister' || r.dest.startsWith(r.net) ? r.dest : `${r.net} · ${r.dest}`;
+      box.append(el('div', { class: 'round' + (favs.includes(r.key) ? ' fav' : '') },
+        el('div', { class: 'round-h' },
+          el('span', { class: 'round-dest' }, ...r.protos.map((p) => badge(p)), el('strong', {}, dest), r.dest_name ? el('span', { class: 'muted' }, ` · ${r.dest_name}`) : null),
+          favBtn(r.key)),
+        el('div', { class: 'round-meta muted small' },
+          `${people.length} pessoas · ${r.n} câmbio${r.n === 1 ? '' : 's'} · começou ${ago(r.first)}`,
+          talking.length ? el('span', { class: 'round-live' }, ' · ', el('span', { class: 'live-dot' }), `falando: ${talking.map((c) => c.call).join(', ')}`) : ` · último câmbio ${ago(r.last)}`),
+        el('div', { class: 'round-calls' }, ...people.map((c) => el('span', { class: 'round-call' + (c.live ? ' live' : '') + (watch.includes(baseCall(c.call)) ? ' watched' : ''), title: c.name || '' },
+          callLink(c.call), c.bridge ? el('span', { class: 'bridge-tag' }, 'ponte') : null)))));
+    }
+  }
+  function renderFavs() {
+    const box = $('favs'); box.replaceChildren();
+    if (!favs.length) box.append(el('div', { class: 'muted small', style: 'padding:6px 0' }, 'Nenhum destino favorito. Adicione acima ou pela ☆ de uma rodada.'));
+    for (const k of favs) {
+      const r = rounds.find((x) => x.key === k && x.calls.length >= 2);
+      const txt = r ? `rodada agora · ${r.calls.length} pessoas` : favLast[k] ? `última atividade ${ago(favLast[k])}` : 'sem atividade registrada';
+      const muted = isFavMuted(k);
+      const mute = el('button', { class: 'icon-btn' + (muted ? ' muted-on' : ''), type: 'button',
+        title: muted ? 'Som silenciado até meia-noite (clique para reativar)' : 'Silenciar o som deste destino até meia-noite',
+        'aria-label': muted ? `Reativar som de ${favLabel(k)}` : `Silenciar ${favLabel(k)} até meia-noite`,
+        onclick: () => { if (isFavMuted(k)) localStorage.removeItem('mutefav:' + k); else localStorage.setItem('mutefav:' + k, today()); renderFavs(); } }, muted ? '🔕' : '🔔');
+      const del = el('button', { class: 'icon-btn', type: 'button', title: 'Tirar dos favoritos', 'aria-label': `Tirar ${favLabel(k)} dos favoritos`,
+        onclick: () => { if (confirm(`Tirar ${favLabel(k)} dos favoritos?`)) send({ cmd: 'fav_remove', key: k }); } }, '✕');
+      box.append(el('div', { class: 'watch-row' + (r ? ' onair' : '') },
+        el('span', { class: 'wdot' }), el('span', { class: 'mono wcall fav-name' }, favLabel(k)), el('span', { class: 'wst' }, txt), mute, del));
+    }
+  }
+  function noteRounds() {
+    for (const r of rounds) {
+      if (!favs.includes(r.key) || r.calls.length < 2 || seenRounds.has(r.rid)) continue;
+      seenRounds.add(r.rid);
+      if (roundsInit && !isFavMuted(r.key)) {
+        if (soundReady()) playAlert('tg'); else { pending = 'tg'; updateSoundUI(); }
+      }
+    }
+    roundsInit = true;
+  }
+  function parseFav(t) {
+    t = t.trim().toUpperCase().replace(/\s+/g, ' ');
+    let m = t.match(/^(?:TG ?)?(\d{2,9})$/);
+    if (m) return `BrandMeister|TG ${m[1]}`;
+    m = t.match(/^((?:XLX|REF|XRF|DCS|URF)[A-Z0-9]{3}) ?([A-Z])$/);
+    if (m) return `${m[1]}|${m[1]} ${m[2]}`;
+    return null;
+  }
+  const showFavMsg = (t) => { const m = $('fav-msg'); m.textContent = t; m.hidden = !t; };
+  $('fav-form').onsubmit = (e) => {
+    e.preventDefault();
+    const k = parseFav($('fav-input').value);
+    if (!k) { showFavMsg('Digite um TG (ex.: 724) ou um módulo de refletor (ex.: XLX026 C).'); return; }
+    if (favs.includes(k)) { showFavMsg(`${favLabel(k)} já está nos favoritos.`); return; }
+    showFavMsg(''); send({ cmd: 'fav_add', key: k }); $('fav-input').value = '';
+  };
 
   // ---------- balão do indicativo (clique no indicativo) ----------
   const callLink = (call, text) => el('button', { class: 'call-link', type: 'button', 'data-call': call, title: `Resumo de ${call}` }, text ?? call);

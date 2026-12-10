@@ -60,6 +60,14 @@ Detalhes e limitações:
 - Ele aparece com ★ e em amarelo no card, em Transmitindo agora e no Last Heard. Isso vale **sempre, mesmo com o filtro de modo ligado**.
 - Status no card: "no ar agora → destino", "visto há X min" ou "não visto hoje".
 
+### Rodadas agora
+
+Card no Monitor com os destinos (TG ou módulo de refletor) onde **2 ou mais pessoas** estão conversando, sem pausa maior que 5 min. Mostra quem participa (verde = falando agora), quantos câmbios e há quanto tempo começou. Segue o filtro de modo e a chave "Incluir pontes". A ☆ de cada rodada adiciona o destino aos favoritos.
+
+### Destinos favoritos
+
+TGs do BrandMeister (`724`, `TG 7248890`) ou módulos de refletor (`XLX026 C`) que você quer acompanhar. Quando **começa uma rodada** num favorito, toca um alerta próprio (três notas de marimba, diferente do alerta de indicativo). O 🔔 silencia aquele destino até meia-noite. Favoritar um destino que já está em rodada não toca: avisa a próxima. TGs favoritos passam pelo filtro do BrandMeister mesmo fora de `FILTRO_TG`/`FILTRO_ID_ORIGEM`. A lista fica salva no servidor.
+
 ### Alerta sonoro
 
 - Toca quando um vigiado aparece depois de **30 min sem ser ouvido**, para não tocar a cada câmbio da roda.

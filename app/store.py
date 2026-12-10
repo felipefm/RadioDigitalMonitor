@@ -17,6 +17,7 @@ class Store:
             );
             CREATE INDEX IF NOT EXISTS qso_stop ON qso(stop);
             CREATE INDEX IF NOT EXISTS qso_start ON qso(start);
+            CREATE INDEX IF NOT EXISTS qso_dest ON qso(net, dest, stop);
             CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT);
             """
         )
@@ -54,6 +55,19 @@ class Store:
         if not protos:
             return w, []
         return w + f" AND proto IN ({','.join('?' * len(protos))})", list(protos)
+
+    def since(self, ts: float) -> list[dict]:
+        return [dict(r) for r in self.db.execute("SELECT * FROM qso WHERE stop >= ? ORDER BY stop", (int(ts),))]
+
+    def last_on(self, keys: list[str]) -> dict[str, int]:
+        """Última atividade por destino (chave "rede|destino")."""
+        out = {}
+        for k in keys:
+            net, _, dest = k.partition("|")
+            r = self.db.execute("SELECT MAX(stop) m FROM qso WHERE net = ? AND dest = ?", (net, dest)).fetchone()
+            if r and r["m"]:
+                out[k] = r["m"]
+        return out
 
     def recent(self, limit: int, protos=None, bridges: bool = True) -> list[dict]:
         w, a = self._protos(protos, bridges)

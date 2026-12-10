@@ -40,7 +40,11 @@ class Filter:
         self.tg = [p for p in tg_patterns if p]
         self.src = [p for p in src_prefixes if p]
         self.watch_ids: set[int] = set()   # DMR IDs dos vigiados (o 1º evento às vezes vem sem indicativo)
+        self.fav_tgs: set[int] = set()     # TGs favoritos passam sempre (mesmo fora do filtro)
         self.set_watch(watch)
+
+    def set_favs(self, tgs: set[int]) -> None:
+        self.fav_tgs = set(tgs)
 
     def set_watch(self, calls: list[str]) -> None:
         self.watch = {base_call(c) for c in calls if base_call(c)}
@@ -54,6 +58,8 @@ class Filter:
         if q.get("src_id") and q["src_id"] in self.watch_ids:
             return True
         if not self.tg and not self.src:
+            return True
+        if q.get("dest_id") in self.fav_tgs:
             return True
         if any(fnmatch(str(q["dest_id"]), p) for p in self.tg):
             return True

@@ -132,3 +132,22 @@ footer{text-align:center}
 .pop-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .pop-act .btn{text-decoration:none;display:inline-flex;align-items:center}
 .pop-act .btn.on{border-color:var(--watch);color:var(--watch)}
+/* rodadas */
+.rounds{display:flex;flex-direction:column;gap:10px}
+.round{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.round.fav{border-color:#FFD84D66}
+.round-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.round-dest{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.round-meta{margin:4px 0 8px}
+.round-live{color:var(--ok)}
+.live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:4px;vertical-align:1px;animation:blink 1.4s infinite}
+@keyframes blink{50%{opacity:.35}}
+.round-calls{display:flex;flex-wrap:wrap;gap:6px}
+.round-call{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font:600 12px "JetBrains Mono",ui-monospace,Consolas,monospace}
+.round-call.live{border-color:var(--ok);box-shadow:0 0 0 1px #3FB95055}
+.round-call.watched .call-link{color:var(--watch)}
+.round-call .bridge-tag{margin-left:2px}
+.fav-btn{font-size:16px;color:var(--muted)}
+.fav-btn.on{color:var(--watch)}
+.fav-name{min-width:0;white-space:nowrap}
+#fav-msg{color:var(--bad);margin-bottom:6px}

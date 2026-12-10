@@ -61,6 +61,13 @@
   </section>
 
   <section class="card">
+    <h2>Rodadas agora</h2>
+    <div class="muted small" style="margin:-4px 0 10px">Destinos com 2 ou mais pessoas conversando, sem pausa maior que 5 min</div>
+    <div id="rounds" class="rounds"></div>
+    <div id="rounds-empty" class="muted empty">Nenhuma rodada no momento…</div>
+  </section>
+
+  <section class="card">
     <div class="sec-head">
       <h2>Last Heard</h2>
       <label class="small muted">Mostrar
@@ -106,6 +113,19 @@
     <div class="watch-foot">
       <button id="test-sound" class="link small" type="button">🔊 testar som</button>
       <span id="sound-state" class="small muted"></span>
+    </div>
+  </section>
+  <section class="card">
+    <h2>Destinos favoritos</h2>
+    <div class="muted small" style="margin-bottom:10px">Alerta quando começa uma rodada no TG ou módulo</div>
+    <form id="fav-form" class="watch-form" autocomplete="off">
+      <input id="fav-input" type="text" maxlength="12" placeholder="Ex.: 724 ou XLX026 C" aria-label="TG ou módulo de refletor" spellcheck="false">
+      <button class="btn sm" type="submit">Adicionar</button>
+    </form>
+    <div id="fav-msg" class="small" hidden></div>
+    <div id="favs"></div>
+    <div class="watch-foot">
+      <button id="test-sound-tg" class="link small" type="button">🔊 testar som</button>
     </div>
   </section>
 </aside>
