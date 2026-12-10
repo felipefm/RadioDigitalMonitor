@@ -95,6 +95,14 @@ class Store:
         self.db.execute("DELETE FROM qso WHERE stop < ?", (int(time.time()) - days * 86400,))
         self.db.commit()
 
+    def known_ids(self) -> dict[int, tuple[str, str]]:
+        """DMR ID -> (indicativo, nome) mais recente visto no BrandMeister."""
+        out: dict[int, tuple[str, str]] = {}
+        for r in self.db.execute("SELECT src_id, call, name FROM qso WHERE net = 'BrandMeister' AND src_id > 0 "
+                                 "AND call GLOB '*[A-Za-z]*' ORDER BY stop"):
+            out[r["src_id"]] = (r["call"], r["name"] or "")
+        return out
+
     # ---- configurações ----
     def get(self, k: str, default=None):
         r = self.db.execute("SELECT v FROM settings WHERE k = ?", (k,)).fetchone()

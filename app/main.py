@@ -65,6 +65,8 @@ class Monitor:
         self.recent_calls: dict[str, list[dict]] = {}
         # BrandMeister manda o "fim" 2x: o 1º tem a duração certa, mas às vezes vem sem indicativo/nome
         self.bm_stopped: dict[str, tuple[float, dict]] = {}
+        # DMR ID -> (indicativo, nome) já vistos: o início do câmbio no BrandMeister costuma vir só com o ID
+        self.id_calls: dict[int, tuple[str, str]] = self.store.known_ids()
         self.history_dirty = False
         self.live: dict[str, dict] = {}
         self.live_seen: dict[str, float] = {}
@@ -113,6 +115,14 @@ class Monitor:
         if not q.get("id"):
             return
         backfill = bool(q.pop("_backfill", False))
+        if q.get("net") == self.bm.net and q.get("src_id"):
+            sid = q["src_id"]
+            if q["call"] in (str(sid), "?"):
+                known = self.id_calls.get(sid)
+                if known:   # mostra o indicativo conhecido enquanto o BrandMeister não manda
+                    q["call"], q["name"], q["_id_lookup"] = known[0], q.get("name") or known[1], True
+            elif re.search(r"[A-Za-z]", q["call"]):
+                self.id_calls[sid] = (q["call"], q.get("name") or "")
         q["bridge"] = 1 if ((q.get("net") == self.bm.net and q.get("src_id") in BRIDGE_IDS)
                             or base_call(q.get("call") or "") in BRIDGE_CALLS) else 0
         if kind == "gone":
@@ -131,8 +141,10 @@ class Monitor:
                 if prev is not None:
                     first = prev[1]
                     merged = dict(first)
-                    if first["call"] == str(first["src_id"]) or first["call"] == "?":
-                        merged["call"] = q["call"]
+                    if (first["call"] in (str(first["src_id"]), "?")
+                            or (first.get("_id_lookup") and not q.get("_id_lookup"))):
+                        merged["call"] = q["call"]   # o indicativo vindo do BrandMeister vale mais que o do banco
+                        merged.pop("_id_lookup", None)
                     for k in ("name", "alias"):
                         merged[k] = first[k] or q[k]
                     if merged == first:
