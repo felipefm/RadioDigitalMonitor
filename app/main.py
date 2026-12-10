@@ -18,6 +18,7 @@ from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 
+from .backup import Backup
 from .brandmeister import BrandMeister, Filter, base_call
 from .reflectors import make_collectors
 from .reports import Reports
@@ -54,6 +55,8 @@ class Monitor:
     def __init__(self):
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         self.store = Store(str(DATA_DIR / "radio-monitor.db"))
+        self.backup = Backup(str(DATA_DIR / "radio-monitor.db"), os.getenv("BACKUP_DIR", "/backup"),
+                             hour=int(os.getenv("BACKUP_HORA", "3")))
         self.store.mark_bridges(BRIDGE_IDS, BRIDGE_CALLS)
         saved = self.store.get("watch")
         self.watch: list[str] = json.loads(saved) if saved else sorted({base_call(c) for c in WATCH_SEED} - {""})
@@ -183,6 +186,8 @@ class Monitor:
             "modes": ALL_MODES,
             "rate_kbps": round(self.rate_kbps, 1),
             "today_mb": round(self.bytes_today / 1048576, 1),
+            "backup": {"ligado": self.backup.enabled, "erro": self.backup.error, "ultimo": self.backup.last()}
+                      if self.backup.enabled else {"ligado": False},
         }
 
     def stats(self, modes: list[str] | None = None, bridges: bool = True) -> dict:
@@ -275,6 +280,8 @@ class Monitor:
                 self.store.set(f"bytes:{self.day}", str(self.bytes_today))
             if tick % 3600 == 0:
                 self.store.prune(RETENTION_DAYS)
+            if tick % 60 == 30 and self.backup.due():
+                await asyncio.to_thread(self.backup.run)
             # parada automática por inatividade
             if (self.auto_min > 0 and self.mode == "running" and not self.clients
                     and self.idle_since and now - self.idle_since >= self.auto_min * 60):

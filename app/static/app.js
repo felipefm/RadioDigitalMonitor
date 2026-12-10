@@ -130,6 +130,22 @@
         el('span', { class: 'muted' }, el('span', { class: 'sdot', style: 'background:#3A414C' }), m.label),
         el('span', { class: 'muted small' }, 'aguardando dashboard')));
     }
+    const bk = s.backup || {};
+    let bkTxt = 'desligado', bkColor = '#6B7480', bkTitle = 'Pasta de backup não montada no container';
+    if (bk.ligado) {
+      const u = bk.ultimo;
+      if (bk.erro) { bkTxt = 'falhou'; bkColor = '#FF7A7A'; bkTitle = bk.erro; }
+      else if (!u) { bkTxt = 'ainda não feito'; bkColor = '#F5A524'; bkTitle = 'O primeiro backup sai às 3h (ou logo, se já passou)'; }
+      else {
+        const d = new Date(u.quando * 1000), isToday = d.toDateString() === new Date().toDateString();
+        bkTxt = `${isToday ? 'hoje' : `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`} ${pad(d.getHours())}:${pad(d.getMinutes())} · ${(u.bytes / 1048576).toFixed(1)} MB`;
+        bkColor = Date.now() / 1000 - u.quando < 36 * 3600 ? '#3FB950' : '#F5A524';
+        bkTitle = u.arquivo;
+      }
+    }
+    nets.append(el('div', { class: 'list-row', title: bkTitle },
+      el('span', {}, el('span', { class: 'sdot', style: `background:${bkColor}` }), 'Backup do banco'),
+      el('span', { class: 'mono muted' }, bkTxt)));
   }
   $('toggle').onclick = () => {
     if (!status) return;
