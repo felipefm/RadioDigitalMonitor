@@ -9,8 +9,35 @@ Não precisa de hotspot nem de rádio. Os dados vêm dos feeds e dashboards púb
 - **Last Heard**: todas as redes numa lista só, com 12, 50, 100, 150 ou 200 chamadas.
 - **Filtro por modo**: marque um ou vários modos (DMR, D-STAR, YSF…).
 - **Indicativos vigiados**: alerta visual e sonoro quando alguém da sua lista aparece.
-- **Relatórios**: horários de pico, top destinos e indicativos, ficha de cada indicativo e exportação em CSV, com até 1 ano de histórico.
-- **Economia de rede**: botão **Parar**, que desconecta de verdade, e parada automática quando ninguém está olhando.
+- **Rodadas agora** e **destinos favoritos**: onde tem gente conversando, com alerta quando começa uma rodada num TG ou módulo favorito.
+- **Balão do indicativo**: clique num indicativo para ver o resumo dos últimos 30 dias, vigiar, abrir a ficha ou o QRZ.
+- **Relatórios**: horários de pico, atividade por modo, mapa de operadores por estado, top destinos e indicativos, ficha de cada indicativo e exportação em CSV, com até 1 ano de histórico.
+- **Ligado 24h ou econômico**: parada automática escolhida no painel, botão **Parar** que desconecta de verdade, backup diário do banco.
+
+![Monitor: transmitindo agora, rodadas e atividade por modo](docs/monitor.png)
+
+<details>
+<summary>Mais prints</summary>
+
+Balão do indicativo no Last Heard:
+
+![Balão do indicativo](docs/balao.png)
+
+Relatórios: mapa de calor e atividade por modo:
+
+![Relatórios](docs/relatorios.png)
+
+Operadores por estado:
+
+![Mapa de operadores por estado](docs/mapa.png)
+
+Ficha do indicativo:
+
+![Ficha do indicativo](docs/ficha.png)
+
+</details>
+
+> Nos prints, os nomes dos operadores estão borrados. Indicativos, nomes e destinos vêm dos feeds públicos do BrandMeister e dos refletores.
 
 ## Subir
 
