@@ -19,6 +19,7 @@ from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 
 from .backup import Backup
+from .prefixo import e_brasileiro, uf_por_prefixo
 from .radioid import UFS, RadioId
 from .brandmeister import BrandMeister, Filter, base_call
 from .reflectors import make_collectors
@@ -538,7 +539,8 @@ def relatorio(nome: str, de: int, ate: int, modos: str = "", indicativo: str = "
     elif nome == "modos":
         data = reports.modos(de, ate, ms, p); rows = data["linhas"]
     elif nome == "estados":
-        data = reports.estados(de, ate, ms, monitor.radioid.uf_of, base_call, UFS, pontes=p)
+        data = reports.estados(de, ate, ms, monitor.radioid.uf_of, base_call, UFS, pontes=p,
+                               uf_prefixo=uf_por_prefixo, e_br=e_brasileiro)
         rows = data["estados"]
     elif nome == "novos":
         data = rows = reports.novos(de, ate, ms)

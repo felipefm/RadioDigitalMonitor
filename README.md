@@ -138,7 +138,12 @@ Os rankings de pessoas ignoram registros que só têm o DMR ID, sem indicativo c
 
 ### Operadores por estado (mapa)
 
-Card nos Relatórios com o mapa do Brasil colorido pela quantidade de **operadores diferentes** no período, mais o ranking por estado (com CSV). O estado vem da base pública do [RadioID.net](https://radioid.net) (`user.csv`, ~17 MB, baixada uma vez por dia; só os ~7 mil cadastros brasileiros ficam em `data/radioid-br.csv`). Procura pelo DMR ID e, nos refletores, pelo indicativo. Quem não tem cadastro com estado fica de fora do mapa; o rodapé do card diz quantos. A escala é logarítmica em 5 faixas, para São Paulo não apagar o resto. Contorno dos estados: malha do IBGE (`static/brasil-uf.json`).
+Card nos Relatórios com o mapa do Brasil colorido pela quantidade de **operadores diferentes** no período, mais o ranking por estado (com CSV). De onde vem o estado de cada operador, nesta ordem:
+
+1. **RadioID.net**: o estado cadastrado, ou seja, onde a pessoa diz morar. Vem da base pública (`user.csv`, ~17 MB, baixada uma vez por dia; só os ~7 mil cadastros brasileiros ficam em `data/radioid-br.csv`). Procura pelo DMR ID e, nos refletores, pelo indicativo.
+2. **Prefixo do indicativo**, para quem não tem cadastro, comum em D-STAR, YSF e P25, que não exigem DMR ID. O número do prefixo dá a região, e a 1ª letra do sufixo separa os estados dentro dela (ex.: PU5 A–L = SC, M–Z = PR). A tabela fica em `app/prefixo.py` e acerta o estado do RadioID em ~98,6% dos casos. É uma **estimativa**: o prefixo diz onde a licença foi emitida, e quem mudou de estado aparece no estado antigo. Na tabela, o card mostra quantos de cada estado vieram do prefixo.
+
+**Estrangeiros** não entram no mapa: o rodapé do card os conta à parte, junto com quantos brasileiros vieram de cada fonte e quantos ficaram sem estado. A escala é logarítmica em 5 faixas, para São Paulo não apagar o resto. Contorno dos estados: malha do IBGE (`static/brasil-uf.json`).
 
 ### Parar / automático
 
@@ -210,6 +215,7 @@ app/
   reports.py      consultas dos relatórios (só leitura)
   backup.py       backup diário do banco (gzip, 7 diários + 4 semanais)
   radioid.py      estado (UF) de cada operador pela base do RadioID.net
+  prefixo.py      estado estimado pelo prefixo do indicativo (quem não tem RadioID)
   static/         painel e relatórios (HTML/CSS/JS puro, sem dependências)
     listen.js     player 🎧 dos TGs do BrandMeister (áudio do Hoseline)
 data/             banco SQLite (volume do Docker, fora do git)

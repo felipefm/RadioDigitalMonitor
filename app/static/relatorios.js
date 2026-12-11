@@ -193,7 +193,7 @@
     for (const u of geo.ufs) {
       const x = by[u.uf], n = x ? x.operadores : 0, c = bin(n);
       const p = svgEl('path', { d: u.d, class: 'uf', fill: c || '#1F252E', 'aria-label': `${u.nome}: ${n} operadores` });
-      hover(p, (node) => showTip(node, `${u.nome} (${u.uf})`, [['operadores', nf(n)], ['câmbios', nf(x ? x.cambios : 0)]]));
+      hover(p, (node) => showTip(node, `${u.nome} (${u.uf})`, [['operadores', nf(n)], ...(x && x.estimados ? [['estimados pelo prefixo', nf(x.estimados)]] : []), ['câmbios', nf(x ? x.cambios : 0)]]));
       svg.append(p);
     }
     $('map').replaceChildren(svg);
@@ -210,12 +210,18 @@
     const tmax = Math.max(1, max);
     $('t-uf').replaceChildren(...(d.estados.length ? d.estados.map((x, i) => el('tr', {},
       el('td', { class: 'muted mono' }, `${i + 1}`), el('td', {}, el('strong', {}, x.uf), el('span', { class: 'muted' }, ` · ${x.nome}`)),
-      el('td', { class: 'num' }, inbar(x.operadores, tmax)), el('td', { class: 'num muted' }, nf(x.cambios))))
+      el('td', { class: 'num' }, inbar(x.operadores, tmax),
+        x.estimados ? el('div', { class: 'muted small', title: 'Sem cadastro no RadioID: estado estimado pelo prefixo do indicativo' }, `${nf(x.estimados)} pelo prefixo`) : null),
+      el('td', { class: 'num muted' }, nf(x.cambios))))
       : [el('tr', {}, el('td', { colspan: '4', class: 'muted' }, 'Nenhum operador com estado conhecido no período.'))]));
-    const pct = d.operadores ? Math.round((d.sem_estado.operadores / d.operadores) * 100) : 0;
-    $('map-note').textContent = d.operadores
-      ? `${nf(d.com_estado)} de ${nf(d.operadores)} operadores com estado identificado pelo RadioID.net; ${nf(d.sem_estado.operadores)} (${pct}%) sem estado conhecido ficam de fora do mapa.`
-      : '';
+    // de onde veio cada número: RadioID, prefixo (estimado), sem estado; estrangeiros à parte
+    const f = d.fontes || {}, parts = [];
+    if (f.radioid) parts.push(`${nf(f.radioid)} pelo RadioID.net`);
+    if (f.prefixo) parts.push(`${nf(f.prefixo)} estimados pelo prefixo do indicativo`);
+    if (d.sem_estado.operadores) parts.push(`${nf(d.sem_estado.operadores)} sem estado conhecido`);
+    let note = d.brasileiros ? `${nf(d.brasileiros)} operadores brasileiros: ${parts.join(', ')}.` : '';
+    if (d.estrangeiros && d.estrangeiros.operadores) note += ` Mais ${nf(d.estrangeiros.operadores)} estrangeiro${d.estrangeiros.operadores === 1 ? '' : 's'}, fora do mapa.`;
+    $('map-note').textContent = note.trim();
   }
 
   // 5. atividade por modo (barras empilhadas)

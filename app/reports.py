@@ -102,31 +102,54 @@ class Reports:
         return {"escala": escala, "linhas": rows}
 
     # 6. indicativos vistos pela primeira vez no período (dentro do histórico guardado)
-    def estados(self, de, ate, modos, uf_of, base, ufs: dict, pontes=True):
-        """Operadores diferentes por estado (UF do RadioID), e quantos não têm estado conhecido."""
+    def estados(self, de, ate, modos, uf_of, base, ufs: dict, pontes=True, uf_prefixo=None, e_br=None):
+        """Operadores diferentes por estado.
+
+        Fonte do estado, nesta ordem: RadioID (onde a pessoa diz morar) e, para quem não tem
+        cadastro, o prefixo do indicativo (estimado). Estrangeiros ficam fora do mapa.
+        """
         w, a = self._where(de, ate, modos, pontes)
         rows = self._q(f"SELECT src_id, call, COUNT(*) n FROM qso WHERE {w} GROUP BY src_id, call", a)
-        ops: dict[str, set] = {}
-        camb: dict[str, int] = {}
-        sem: set = set()
-        sem_n = 0
+        # junta por operador: o mesmo indicativo pode vir com IDs diferentes
+        ops: dict[str, dict] = {}
         for r in rows:
             b = base(r["call"] or "")
             has_call = any(ch.isalpha() for ch in b)
             key = b if has_call else f"id:{r['src_id']}"
+            o = ops.setdefault(key, {"n": 0, "uf": None, "fonte": None, "br": False})
+            o["n"] += r["n"]
             uf = uf_of(r["src_id"], b if has_call else "")
             if uf:
-                ops.setdefault(uf, set()).add(key)
-                camb[uf] = camb.get(uf, 0) + r["n"]
+                o.update(uf=uf, fonte="radioid", br=True)
+                continue
+            if has_call and e_br and e_br(b):
+                o["br"] = True
+                if o["fonte"] != "radioid" and uf_prefixo:
+                    est = uf_prefixo(b)
+                    if est:
+                        o.update(uf=est, fonte="prefixo")
+            elif not has_call and str(r["src_id"] or "").startswith("724"):
+                o["br"] = True          # DMR ID brasileiro (724…) sem indicativo
+        por_uf: dict[str, dict] = {}
+        fontes = {"radioid": 0, "prefixo": 0}
+        sem = {"operadores": 0, "cambios": 0}
+        ext = {"operadores": 0, "cambios": 0}
+        for o in ops.values():
+            if not o["br"]:
+                ext["operadores"] += 1; ext["cambios"] += o["n"]
+            elif not o["uf"]:
+                sem["operadores"] += 1; sem["cambios"] += o["n"]
             else:
-                sem.add(key)
-                sem_n += r["n"]
-        com = set().union(*ops.values()) if ops else set()
-        sem -= com
-        est = sorted(({"uf": uf, "nome": ufs.get(uf, uf), "operadores": len(v), "cambios": camb[uf]}
-                      for uf, v in ops.items()), key=lambda x: (-x["operadores"], -x["cambios"]))
-        return {"estados": est, "operadores": len(com) + len(sem), "com_estado": len(com),
-                "sem_estado": {"operadores": len(sem), "cambios": sem_n}}
+                x = por_uf.setdefault(o["uf"], {"operadores": 0, "cambios": 0, "estimados": 0})
+                x["operadores"] += 1; x["cambios"] += o["n"]
+                x["estimados"] += o["fonte"] == "prefixo"
+                fontes[o["fonte"]] += 1
+        est = sorted(({"uf": uf, "nome": ufs.get(uf, uf), **v} for uf, v in por_uf.items()),
+                     key=lambda x: (-x["operadores"], -x["cambios"]))
+        com = sum(fontes.values())
+        return {"estados": est, "brasileiros": com + sem["operadores"], "com_estado": com,
+                "fontes": fontes, "sem_estado": sem, "estrangeiros": ext,
+                "operadores": com + sem["operadores"] + ext["operadores"]}
 
     def novos(self, de, ate, modos, limite=200, pontes=True):
         mw, ma = "", []
