@@ -17,6 +17,8 @@
     const c = colorOf(p);
     return el('span', { class: 'badge', style: `background:${c}22;color:${c};border-color:${c}55` }, p);
   };
+  // selo cinza da rede (BrandMeister ou refletor), ao lado do selo do modo
+  const netBadge = (net) => net ? el('span', { class: 'badge net-badge', title: `Rede: ${net}` }, net === 'BrandMeister' ? 'BM' : net) : null;
   const durText = (q) => (q.dur == null ? '—' : `${q.dur}s`);
 
   // Cria elementos com texto sempre escapado (dados vêm da rede).
@@ -179,7 +181,7 @@
     for (const q of shown) {
       const c = colorOf(q.proto), w = watchedOf(q);
       box.append(el('div', { class: 'tx' + (w ? ' watched' : ''), style: `border-color:${c}66;box-shadow:inset 3px 0 0 ${c}` },
-        el('div', { class: 'row' }, el('span', {}, badge(q.proto), w ? el('span', { class: 'star', style: 'margin-left:8px', title: 'Indicativo vigiado' }, '★ vigiado') : null),
+        el('div', { class: 'row' }, el('span', { class: 'tx-badges' }, badge(q.proto), netBadge(q.net), w ? el('span', { class: 'star', style: 'margin-left:8px', title: 'Indicativo vigiado' }, '★ vigiado') : null),
           el('span', { class: 'mono elapsed', 'data-start': q.start }, '0s')),
         el('div', { class: 'mono call' }, callLink(q.call), bridgeTag(q)),
         el('div', { class: 'who' }, [q.name, q.alias && q.alias !== q.call ? q.alias : ''].filter(Boolean).join(' · ') || '—'),
@@ -436,7 +438,7 @@
   const roundShown = (r) => (!modeFilter.length || r.protos.some((p) => modeFilter.includes(p))) && roundActive(r).length >= 2;
   function callingBtn(r) {
     const on = calling.includes(r.key);
-    return el('button', { class: 'link small calling-btn', type: 'button',
+    return el('button', { class: 'calling-btn', type: 'button',
       title: on ? 'Voltar a tratar como destino comum' : 'TG de chamada: muita gente chama e sai. Fica compacto no fim da lista.',
       onclick: () => send({ cmd: on ? 'calling_remove' : 'calling_add', key: r.key }) }, on ? 'desmarcar chamada' : 'marcar como chamada');
   }
@@ -466,13 +468,14 @@
         ? el('span', { class: 'round-gone muted', title: gone.map((c) => c.call).join(', ') }, `+${gone.length} passaram por aqui`) : null;
       box.append(el('div', { class: 'round' + (favs.includes(r.key) ? ' fav' : '') + (r.calling ? ' calling' : '') },
         el('div', { class: 'round-h' },
-          el('span', { class: 'round-dest' }, ...r.protos.map((p) => badge(p)), el('strong', {}, dest), r.dest_name ? el('span', { class: 'muted' }, ` · ${r.dest_name}`) : null,
+          el('span', { class: 'round-dest' }, ...r.protos.map((p) => badge(p)), el('strong', { class: 'round-name' }, dest), r.dest_name ? el('span', { class: 'muted round-sub' }, r.dest_name) : null,
             r.calling ? el('span', { class: 'calling-tag', title: 'TG de chamada: muita gente chama e sai para outro TG' }, 'chamada') : null),
-          el('span', { class: 'round-btns' }, listenBtn(r.net, r.dest, r.dest_name ? `${r.dest} · ${r.dest_name}` : r.dest, true), callingBtn(r), favBtn(r.key))),
+          favBtn(r.key)),
         el('div', { class: 'round-meta muted small' }, meta,
           talking.length ? el('span', { class: 'round-live' }, ' · ', el('span', { class: 'live-dot' }), `falando: ${talking.map((c) => c.call).join(', ')}`) : ` · último câmbio ${ago(r.last)}`),
         el('div', { class: 'round-calls' }, ...active.map((c) => el('span', { class: 'round-call' + (c.live ? ' live' : '') + (watch.includes(baseCall(c.call)) ? ' watched' : ''), title: c.name || '' },
-          callLink(c.call), c.bridge ? el('span', { class: 'bridge-tag' }, 'ponte') : null)), goneChip)));
+          callLink(c.call), c.bridge ? el('span', { class: 'bridge-tag' }, 'ponte') : null)), goneChip),
+        el('div', { class: 'round-foot' }, listenBtn(r.net, r.dest, r.dest_name ? `${r.dest} · ${r.dest_name}` : r.dest, true), callingBtn(r))));
     }
   }
   function renderFavs() {

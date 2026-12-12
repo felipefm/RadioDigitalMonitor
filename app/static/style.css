@@ -138,6 +138,10 @@ footer{text-align:center}
 .round.fav{border-color:#FFD84D66}
 .round-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .round-dest{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.round-name{white-space:nowrap}
+.round-sub{font-size:13px}
+.round-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:8px;border-top:1px solid var(--line2)}
+.round-foot:empty{display:none}
 .round-meta{margin:4px 0 8px}
 .round-live{color:var(--ok)}
 .live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:4px;vertical-align:1px;animation:blink 1.4s infinite}
@@ -152,7 +156,11 @@ footer{text-align:center}
 .fav-name{min-width:0;white-space:nowrap}
 #fav-msg{color:var(--bad);margin-bottom:6px}
 .round-btns{display:flex;align-items:center;gap:6px;flex:none}
-.calling-btn{color:var(--muted)}
+.calling-btn{min-height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--muted);font:inherit;font-size:11px;cursor:pointer;white-space:nowrap}
+.calling-btn:hover{color:var(--text);border-color:var(--muted)}
+.calling-btn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.tx-badges{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.badge.net-badge{background:transparent;color:var(--muted);border-color:var(--line);font-size:10px}
 .calling-tag{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);border:1px solid var(--line);border-radius:5px;padding:2px 6px}
 .round.calling{padding:8px 14px;background:transparent;border-style:dashed}
 .round.calling .round-meta{margin:2px 0 6px}
