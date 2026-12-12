@@ -71,6 +71,16 @@ Detalhes e limitações:
 - **P25 18 e P25 70** são módulos do REF018 e do XLX070, que já estão em `REFLETORES`.
 - Os endereços P25/NXDN vêm da lista de hosts do Pi-Star: `https://www.pistar.uk/downloads/P25Hosts.json` e `NXDNHosts.json`.
 
+## Decisões e regras
+
+As redes não entregam tudo pronto: umas não mandam o nome, outras a duração, e algumas mostram a mesma fala duas vezes. As regras que o painel usa para preencher essas lacunas estão em **[docs/decisoes.md](docs/decisoes.md)**, cada uma com o motivo em uma linha.
+
+Exemplos:
+- o que conta como rodada;
+- como sai o estado do operador;
+- por que pontes não entram nos rankings;
+- o que significa o selo de modo num XLX.
+
 ## Usando o painel
 
 ### Filtro por modo
@@ -218,6 +228,7 @@ app/
   prefixo.py      estado estimado pelo prefixo do indicativo (quem não tem RadioID)
   static/         painel e relatórios (HTML/CSS/JS puro, sem dependências)
     listen.js     player 🎧 dos TGs do BrandMeister (áudio do Hoseline)
+docs/             prints do README e decisoes.md (as regras do painel e o porquê)
 data/             banco SQLite (volume do Docker, fora do git)
 ```
 

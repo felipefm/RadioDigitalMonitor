@@ -88,6 +88,11 @@ class Monitor:
         self.bm_stopped: dict[str, tuple[float, dict]] = {}
         # DMR ID -> (indicativo, nome) já vistos: o início do câmbio no BrandMeister costuma vir só com o ID
         self.id_calls: dict[int, tuple[str, str]] = self.store.known_ids()
+        # nome por indicativo, de qualquer rede: completa quem chega sem nome (P25 e NXDN não informam)
+        self.call_names: dict[str, str] = self.store.known_names(base_call)
+        filled = self.store.fill_names(self.call_names, base_call)
+        if filled:
+            log.info("nomes completados em %d câmbios antigos", filled)
         self.history_dirty = False
         self.live: dict[str, dict] = {}
         self.live_seen: dict[str, float] = {}
@@ -144,6 +149,12 @@ class Monitor:
                     q["call"], q["name"], q["_id_lookup"] = known[0], q.get("name") or known[1], True
             elif re.search(r"[A-Za-z]", q["call"]):
                 self.id_calls[sid] = (q["call"], q.get("name") or "")
+        if re.search(r"[A-Za-z]", q.get("call") or ""):
+            b = base_call(q["call"])
+            if q.get("name"):
+                self.call_names[b] = q["name"]
+            elif self.call_names.get(b):
+                q["name"] = self.call_names[b]
         q["bridge"] = 1 if ((q.get("net") == self.bm.net and q.get("src_id") in BRIDGE_IDS)
                             or base_call(q.get("call") or "") in BRIDGE_CALLS) else 0
         if kind == "gone":

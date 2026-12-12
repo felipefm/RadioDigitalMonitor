@@ -117,6 +117,27 @@ class Store:
             out[r["src_id"]] = (r["call"], r["name"] or "")
         return out
 
+    def known_names(self, base) -> dict[str, str]:
+        """Indicativo base -> nome mais recente visto em qualquer rede."""
+        out: dict[str, str] = {}
+        for r in self.db.execute("SELECT call, name FROM qso WHERE name <> '' AND call GLOB '*[A-Za-z]*' ORDER BY stop"):
+            b = base(r["call"])
+            if b:
+                out[b] = r["name"]
+        return out
+
+    def fill_names(self, names: dict[str, str], base) -> int:
+        """Completa o nome dos câmbios gravados sem nome (P25/NXDN não informam), pelo nome visto em outra rede."""
+        n = 0
+        for (call,) in self.db.execute("SELECT DISTINCT call FROM qso WHERE (name IS NULL OR name = '') "
+                                       "AND call GLOB '*[A-Za-z]*'").fetchall():
+            name = names.get(base(call))
+            if name:
+                n += self.db.execute("UPDATE qso SET name = ? WHERE call = ? AND (name IS NULL OR name = '')",
+                                     (name, call)).rowcount
+        self.db.commit()
+        return n
+
     # ---- configurações ----
     def get(self, k: str, default=None):
         r = self.db.execute("SELECT v FROM settings WHERE k = ?", (k,)).fetchone()
