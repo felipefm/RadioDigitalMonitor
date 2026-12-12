@@ -50,7 +50,7 @@ class Reports:
             f" COUNT(*) cambios, COUNT(DISTINCT CASE WHEN bridge = 0 THEN UPPER(call) END) indicativos FROM qso WHERE {w} GROUP BY dia, hora", a)
 
     # 2. top destinos
-    def destinos(self, de, ate, modos, limite=50, pontes=True):
+    def destinos(self, de, ate, modos, limite=2000, pontes=True):
         w, a = self._where(de, ate, modos, pontes)
         return self._q(
             f"SELECT dest destino, MAX(dest_name) nome, net rede, MAX(proto) modo, COUNT(*) cambios,"
@@ -58,7 +58,7 @@ class Reports:
             f" SUM(bridge) via_ponte FROM qso WHERE {w} GROUP BY dest, net ORDER BY cambios DESC LIMIT ?", [*a, limite])
 
     # 3. top indicativos (por câmbios ou por tempo no ar)
-    def indicativos(self, de, ate, modos, ordem="cambios", limite=100, pontes=True):
+    def indicativos(self, de, ate, modos, ordem="cambios", limite=5000, pontes=True):
         w, a = self._where(de, ate, modos, pontes)
         col = "tempo_s" if ordem == "tempo" else "cambios"
         return self._q(

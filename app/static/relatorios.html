@@ -79,7 +79,8 @@
 
   <section class="card">
     <div class="sec-head"><h2>Top destinos</h2><button class="btn sm" type="button" data-csv="destinos">CSV</button></div>
-    <div class="table-box"><table class="rep"><thead><tr><th>Destino</th><th>Rede</th><th>Modo</th><th class="num">Câmbios</th><th class="num">Indicativos</th><th class="num">Tempo no ar</th></tr></thead><tbody id="t-dest"></tbody></table></div>
+    <input id="q-dest" class="rep-search" type="search" placeholder="Procurar destino ou nome (ex.: 72444, Nacional)" aria-label="Procurar nos top destinos" autocomplete="off">
+    <div class="table-box"><table class="rep"><thead><tr><th class="num rank">#</th><th>Destino</th><th>Rede</th><th>Modo</th><th class="num">Câmbios</th><th class="num">Indicativos</th><th class="num">Tempo no ar</th></tr></thead><tbody id="t-dest"></tbody></table></div>
     <button id="more-dest" class="link small" type="button" hidden>ver mais</button>
   </section>
 
@@ -94,7 +95,8 @@
         <button class="btn sm" type="button" data-csv="indicativos">CSV</button>
       </div>
     </div>
-    <div class="table-box"><table class="rep"><thead><tr><th>Indicativo</th><th>Nome</th><th class="num">Câmbios</th><th class="num">Tempo no ar</th><th>Redes</th><th>Última vez</th></tr></thead><tbody id="t-calls"></tbody></table></div>
+    <input id="q-calls" class="rep-search" type="search" placeholder="Procurar indicativo ou nome do operador" aria-label="Procurar nos top indicativos" autocomplete="off">
+    <div class="table-box"><table class="rep"><thead><tr><th class="num rank">#</th><th>Indicativo</th><th>Nome</th><th class="num">Câmbios</th><th class="num">Tempo no ar</th><th>Redes</th><th>Última vez</th></tr></thead><tbody id="t-calls"></tbody></table></div>
     <button id="more-calls" class="link small" type="button" hidden>ver mais</button>
   </section>
 

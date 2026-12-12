@@ -271,34 +271,51 @@
   function inbar(n, max, color = '#4C9AFF') {
     return el('div', { class: 'inbar' }, el('i', { style: `width:${Math.max(2, Math.round((n / max) * 80))}px;background:${color}` }), el('b', {}, nf(n)));
   }
+  // busca: sem acento e sem caixa; a posição (#) é sempre a do ranking completo
+  const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const ranked = (list, q, fields) => {
+    const all = list.map((r, i) => ({ r, pos: i + 1 }));
+    const t = norm(q).trim();
+    return t ? all.filter(({ r }) => fields.some((f) => norm(r[f]).includes(t))) : all;
+  };
+  const noMatch = (cols, q) => el('tr', {}, el('td', { colspan: String(cols), class: 'muted' }, `Nada encontrado para "${q.trim()}" no período.`));
+  function moreBtn(id, total, shown, all, q) {
+    const b = $(id);
+    b.hidden = !!q.trim() || total <= 15;
+    b.textContent = all ? 'ver menos' : `ver todos (${nf(total)})`;
+  }
   function renderDest() {
-    const rows = destAll ? lastDest : lastDest.slice(0, 15), max = Math.max(1, ...lastDest.map((r) => r.cambios));
+    const q = $('q-dest').value, hits = ranked(lastDest, q, ['destino', 'nome']);
+    const rows = destAll || q.trim() ? hits : hits.slice(0, 15), max = Math.max(1, ...lastDest.map((r) => r.cambios));
     const tb = $('t-dest');
-    tb.replaceChildren(...(rows.length ? rows.map((r) => el('tr', {},
+    tb.replaceChildren(...(rows.length ? rows.map(({ r, pos }) => el('tr', {},
+      el('td', { class: 'num rank' }, pos),
       el('td', {}, el('strong', {}, r.destino), r.nome ? el('span', { class: 'muted' }, ` · ${r.nome}`) : null,
         r.via_ponte ? el('span', { class: 'bridge-tag', title: 'Câmbios retransmitidos por ponte/repetidora' }, `${nf(r.via_ponte)} via ponte`) : null),
       el('td', {}, r.rede), el('td', {}, badge(r.modo)),
       el('td', { class: 'num' }, inbar(r.cambios, max)), el('td', { class: 'num' }, nf(r.indicativos)),
-      el('td', { class: 'num' }, r.tempo_s ? dur(r.tempo_s) : '—'))) : [el('tr', {}, el('td', { colspan: '6', class: 'muted' }, 'Sem dados no período.'))]));
-    $('more-dest').hidden = lastDest.length <= 15;
-    $('more-dest').textContent = destAll ? 'ver menos' : `ver todos (${lastDest.length})`;
+      el('td', { class: 'num' }, r.tempo_s ? dur(r.tempo_s) : '—'))) : [q.trim() ? noMatch(7, q) : el('tr', {}, el('td', { colspan: '7', class: 'muted' }, 'Sem dados no período.'))]));
+    moreBtn('more-dest', lastDest.length, rows.length, destAll, q);
   }
+  $('q-dest').oninput = renderDest;
   $('more-dest').onclick = () => { destAll = !destAll; renderDest(); };
 
   // 3. top indicativos
   const callBtn = (c) => el('button', { class: 'callbtn', type: 'button', onclick: () => openFicha(c) }, c);
   function renderCalls() {
-    const rows = callsAll ? lastCalls : lastCalls.slice(0, 15);
+    const q = $('q-calls').value, hits = ranked(lastCalls, q, ['indicativo', 'nome']);
+    const rows = callsAll || q.trim() ? hits : hits.slice(0, 15);
     const key = ordem === 'tempo' ? 'tempo_s' : 'cambios', max = Math.max(1, ...lastCalls.map((r) => r[key]));
-    $('t-calls').replaceChildren(...(rows.length ? rows.map((r) => el('tr', {},
+    $('t-calls').replaceChildren(...(rows.length ? rows.map(({ r, pos }) => el('tr', {},
+      el('td', { class: 'num rank' }, pos),
       el('td', {}, callBtn(r.indicativo)), el('td', { class: 'name', title: r.nome || '' }, r.nome || '—'),
       el('td', { class: 'num' }, ordem === 'cambios' ? inbar(r.cambios, max) : nf(r.cambios)),
       el('td', { class: 'num' }, ordem === 'tempo' ? el('div', { class: 'inbar' }, el('i', { style: `width:${Math.max(2, Math.round((r.tempo_s / max) * 80))}px` }), el('b', {}, dur(r.tempo_s))) : (r.tempo_s ? dur(r.tempo_s) : '—')),
       el('td', { class: 'muted' }, (r.redes || '').replaceAll(',', ', ')),
-      el('td', { class: 'muted mono' }, dt(r.ultima)))) : [el('tr', {}, el('td', { colspan: '6', class: 'muted' }, 'Sem dados no período.'))]));
-    $('more-calls').hidden = lastCalls.length <= 15;
-    $('more-calls').textContent = callsAll ? 'ver menos' : `ver todos (${lastCalls.length})`;
+      el('td', { class: 'muted mono' }, dt(r.ultima)))) : [q.trim() ? noMatch(7, q) : el('tr', {}, el('td', { colspan: '7', class: 'muted' }, 'Sem dados no período.'))]));
+    moreBtn('more-calls', lastCalls.length, rows.length, callsAll, q);
   }
+  $('q-calls').oninput = renderCalls;
   $('more-calls').onclick = () => { callsAll = !callsAll; renderCalls(); };
   document.querySelectorAll('[data-ord]').forEach((b) => {
     b.onclick = async () => {

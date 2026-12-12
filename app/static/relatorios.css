@@ -82,3 +82,8 @@ table.rep{width:100%;border-collapse:collapse;font-size:13px}
 .map-legend span{display:inline-flex;align-items:center;gap:5px}
 .map-legend i{width:14px;height:14px;border-radius:3px;display:inline-block}
 .map-table{max-height:430px}
+
+/* busca e posição nos tops */
+.rep-search{width:100%;min-height:36px;margin:0 0 10px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:0 10px;font:inherit;font-size:13px}
+.rep-search:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.rep th.rank,.rep td.rank{width:1%;padding-right:4px;color:var(--muted)}
