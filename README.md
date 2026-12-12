@@ -229,6 +229,7 @@ app/
   tgbr.py         lê a tabela de TGs brasileiros (static/tg-br.js) no servidor
   static/         painel e relatórios (HTML/CSS/JS puro, sem dependências)
     listen.js     player 🎧 dos TGs do BrandMeister (áudio do Hoseline)
+    abas.js       abas Monitor | Relatórios sem sair da página (o player continua tocando)
     tg-br.js      TGs brasileiros: nome, estado, testes de voz e emergência (mapa do DVBrazil)
 docs/             prints do README e decisoes.md (as regras do painel e o porquê)
 data/             banco SQLite (volume do Docker, fora do git)

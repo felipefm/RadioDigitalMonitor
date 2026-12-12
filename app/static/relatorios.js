@@ -135,6 +135,20 @@
 
   let ordem = 'cambios', fichaCall = '', destAll = false, callsAll = false, lastDest = [], lastTests = [], lastCalls = [];
   let seq = 0;
+  // aberto dentro do Monitor (abas.js): a aba "Monitor" volta sem recarregar, e o player segue tocando
+  if (new URLSearchParams(location.search).has('embed') && window.parent !== window) {
+    document.body.classList.add('embed');
+    const toParent = (m) => window.parent.postMessage({ rdm: 1, ...m }, location.origin);
+    document.querySelector('.tabs .tab[href="./"]').addEventListener('click', (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+      e.preventDefault(); toParent({ go: 'monitor' });
+    });
+    window.addEventListener('message', (e) => {
+      if (e.origin !== location.origin || !e.data || !e.data.rdm) return;
+      if ('player' in e.data) document.body.classList.toggle('has-player', !!e.data.player);
+      if (e.data.refresh) load();
+    });
+  }
   async function load() {
     const my = ++seq;
     try {

@@ -87,6 +87,10 @@ DMR ID brasileiro sem indicativo conta como brasileiro sem estado.
 
 ## Tela
 
+**Os Relatórios abrem por cima do Monitor, sem sair da página.**
+O relatório é o mesmo `relatorios.html`, só que exibido dentro do Monitor. Aberto direto pelo endereço, ele funciona sozinho.
+*Por quê:* trocar de página fecha a anterior, e o navegador encerra junto o som do 🎧 Ouvir e os alertas.
+
 **O filtro de modo só muda a tela.**
 A coleta continua, e cada navegador lembra o seu filtro.
 
