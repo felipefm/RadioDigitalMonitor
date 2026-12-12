@@ -666,7 +666,8 @@
     }
     kids.push(el('div', { class: 'pop-act' },
       watchBtn(call, !!s.ponte),
-      el('a', { class: 'btn sm', href: `relatorios.html?ficha=${encodeURIComponent(call)}` }, 'Ver ficha completa'),
+      el('a', { class: 'btn sm', href: `relatorios.html?ficha=${encodeURIComponent(call)}`,
+        onclick: (e) => { if (!window.Abas || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); closePop(); window.Abas.ficha(call); } }, 'Ver ficha completa'),
       isCallsign(call) ? el('a', { class: 'btn sm', href: `https://www.qrz.com/db/${encodeURIComponent(call)}`, target: '_blank', rel: 'noopener noreferrer', title: 'Abre o QRZ.com numa nova aba' }, 'QRZ ↗') : null));
     pop.replaceChildren(...kids);
     placePop();

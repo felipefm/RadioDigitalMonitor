@@ -9,16 +9,16 @@
   const tellFrame = (msg) => frame && frame.contentWindow && frame.contentWindow.postMessage({ rdm: 1, ...msg }, location.origin);
   const syncPlayer = () => tellFrame({ player: document.body.classList.contains('has-player') });
 
-  function show(reports) {
+  function show(reports, ficha) {
     if (reports && !frame) {
       frame = document.createElement('iframe');
       frame.id = 'rep-frame';
       frame.title = 'Relatórios';
-      frame.src = 'relatorios.html?embed=1';
+      frame.src = 'relatorios.html?embed=1' + (ficha ? '&ficha=' + encodeURIComponent(ficha) : '');
       frame.onload = syncPlayer;
       document.body.append(frame);
     } else if (reports) {
-      tellFrame({ refresh: true });   // dados frescos ao voltar para os Relatórios
+      tellFrame(ficha ? { refresh: true, ficha } : { refresh: true });   // dados frescos ao voltar para os Relatórios
     }
     document.body.classList.toggle('on-reports', reports);
     if (frame) frame.hidden = !reports;
@@ -28,10 +28,12 @@
 
   // o endereço ganha "#relatorios": recarregar a página e o botão Voltar do navegador funcionam
   const fromHash = () => show(location.hash === '#relatorios');
-  const go = (reports) => {
+  const go = (reports, ficha) => {
     if ((location.hash === '#relatorios') !== reports) history.pushState(null, '', reports ? '#relatorios' : location.pathname + location.search);
-    fromHash();
+    show(location.hash === '#relatorios', ficha);
   };
+  // "Ver ficha completa" do balão de um indicativo: abre a ficha sem sair da página
+  window.Abas = { ficha: (call) => go(true, call) };
   tab.addEventListener('click', (e) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;   // abrir em outra aba continua funcionando
     e.preventDefault(); go(true);

@@ -146,7 +146,9 @@
     window.addEventListener('message', (e) => {
       if (e.origin !== location.origin || !e.data || !e.data.rdm) return;
       if ('player' in e.data) document.body.classList.toggle('has-player', !!e.data.player);
-      if (e.data.refresh) load();
+      // a ficha pedida vira a "ficha atual" antes de recarregar: o load() redesenha a ficha atual no fim
+      if (e.data.ficha) { fichaCall = String(e.data.ficha); $('ficha-input').value = fichaCall; }
+      if (e.data.refresh) load().then(() => { if (e.data.ficha) $('ficha-card').scrollIntoView({ block: 'start' }); });
     });
   }
   async function load() {
