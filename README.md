@@ -226,8 +226,10 @@ app/
   backup.py       backup diário do banco (gzip, 7 diários + 4 semanais)
   radioid.py      estado (UF) de cada operador pela base do RadioID.net
   prefixo.py      estado estimado pelo prefixo do indicativo (quem não tem RadioID)
+  tgbr.py         lê a tabela de TGs brasileiros (static/tg-br.js) no servidor
   static/         painel e relatórios (HTML/CSS/JS puro, sem dependências)
     listen.js     player 🎧 dos TGs do BrandMeister (áudio do Hoseline)
+    tg-br.js      TGs brasileiros: nome, estado, testes de voz e emergência (mapa do DVBrazil)
 docs/             prints do README e decisoes.md (as regras do painel e o porquê)
 data/             banco SQLite (volume do Docker, fora do git)
 ```

@@ -35,7 +35,13 @@
   }
   const pad = (n) => String(n).padStart(2, '0');
   const hms = (ts) => { const d = new Date(ts * 1000); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
-  const destText = (q) => (q.dest_name ? `${q.dest} · ${q.dest_name}` : q.dest);
+  // TGs brasileiros (tg-br.js): nome, estado, teste de voz e emergência
+  const TGB = window.TG_BR || {};
+  const tgInfo = (q) => { const m = q && q.net === 'BrandMeister' && /^TG (\d+)$/.exec(q.dest || ''); return (m && TGB[m[1]]) || null; };
+  const destName = (q) => q.dest_name || (tgInfo(q) || {}).n || '';
+  const destText = (q) => (destName(q) ? `${q.dest} · ${destName(q)}` : q.dest);
+  const ufBadge = (q) => { const t = tgInfo(q); return t && t.uf ? el('span', { class: 'badge uf-badge', title: `TG estadual: ${t.n}` }, t.uf) : null; };
+  const testBadge = (q) => ((tgInfo(q) || {}).teste ? el('span', { class: 'badge test-badge', title: 'Teste de voz: devolve a sua própria voz. Fica fora das rodadas e dos rankings de destinos.' }, 'TESTE') : null);
 
   let ws = null, retry = 1000;
   let status = null;
@@ -80,7 +86,7 @@
   function handle(m) {
     switch (m.type) {
       case 'status': status = m; renderStatus(); break;
-      case 'live': live = m.items; live.forEach((q) => noteWatched(q)); renderLive(); break;
+      case 'live': live = m.items; live.forEach((q) => noteWatched(q)); renderLive(); checkEmergency(); break;
       case 'stats': renderStats(m); break;
       case 'history': heard = m.items; renderHeard(); break;
       case 'refresh': sendHistory(); break;
@@ -186,7 +192,7 @@
         el('div', { class: 'mono call' }, callLink(q.call), bridgeTag(q)),
         el('div', { class: 'who' }, [q.name, q.alias && q.alias !== q.call ? q.alias : ''].filter(Boolean).join(' · ') || '—'),
         el('div', { class: 'meta' },
-          el('span', {}, `${q.net} → `, el('strong', {}, destText(q))),
+          el('span', {}, `${q.net} → `, el('strong', {}, destText(q)), ufBadge(q), testBadge(q)),
           el('span', {}, q.via || '')),
         listenBtn(q.net, q.dest, destText(q), true) ? el('div', { class: 'tx-listen' }, listenBtn(q.net, q.dest, destText(q), true)) : null));
     }
@@ -208,13 +214,13 @@
     }
     for (const q of heard) {
       const w = watchedOf(q);
-      tb.append(el('tr', { class: [q.id === newId ? 'new' : '', w ? 'watched' : ''].join(' ').trim() },
+      tb.append(el('tr', { class: [q.id === newId ? 'new' : '', w ? 'watched' : '', tgInfo(q) && tgInfo(q).teste ? 'test' : ''].join(' ').trim() },
         el('td', { class: 'mono muted' }, hms(q.stop || q.start)),
         el('td', {}, badge(q.proto)),
         el('td', {}, q.net),
         el('td', { class: 'mono call' }, callLink(q.call, w ? `★ ${q.call}` : q.call), bridgeTag(q)),
         el('td', {}, q.name || '—'),
-        el('td', {}, destText(q)),
+        el('td', {}, destText(q), ufBadge(q), testBadge(q)),
         el('td', { class: 'mono muted' }, durText(q)),
         el('td', { class: 'muted' }, q.via || '')));
     }
@@ -364,7 +370,7 @@
   }
   function unlock() {
     const a = audio(); if (!a) return;
-    const go = () => { updateSoundUI(); if (pending && soundReady()) { const k = pending; pending = false; playAlert(k === 'tg' ? 'tg' : 'call'); } };
+    const go = () => { updateSoundUI(); if (pending && soundReady()) { const k = pending; pending = false; playAlert(k === 'tg' || k === 'emerg' ? k : 'call'); } };
     if (a.state !== 'running') a.resume().then(go, go); else go();
   }
   window.addEventListener('pointerdown', unlock); window.addEventListener('keydown', unlock);
@@ -375,6 +381,17 @@
     const a = audio(); if (!a) return;
     const t0 = a.currentTime + 0.05, out = a.createGain();
     out.gain.value = 0.35; out.connect(a.destination);
+    if (kind === 'emerg') {
+      // emergência: dois tons alternados (agudo/grave), 4 vezes — bem diferente dos outros alertas
+      for (let i = 0; i < 8; i++) {
+        const at = t0 + i * 0.22, o = a.createOscillator(), g = a.createGain();
+        o.type = 'triangle'; o.frequency.value = i % 2 ? 660 : 990;
+        g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.9, at + 0.01);
+        g.gain.setValueAtTime(0.9, at + 0.19); g.gain.linearRampToValueAtTime(0, at + 0.21);
+        o.connect(g).connect(out); o.start(at); o.stop(at + 0.22);
+      }
+      return;
+    }
     if (kind === 'tg') {
       // rodada num destino favorito: três notas de "marimba" subindo, duas vezes (diferente do alerta de indicativo)
       for (let rep = 0; rep < 2; rep++) {
@@ -414,11 +431,39 @@
     }
   }
   $('test-sound').onclick = () => { unlock(); playAlert(); };
+
+  // ---------- emergência (TG 724193) ----------
+  // Faixa no topo + som. Vale sempre, mesmo com o filtro de modo ou o som de destinos silenciado.
+  const emergSeen = new Set();
+  let emerg = null;   // {q, at, closed}
+  function checkEmergency() {
+    for (const q of live) {
+      if (!(tgInfo(q) || {}).emergencia || emergSeen.has(q.id)) continue;
+      emergSeen.add(q.id);
+      emerg = { q, at: Date.now() / 1000, closed: false };
+      if (soundReady()) playAlert('emerg'); else { pending = 'emerg'; updateSoundUI(); }
+    }
+    renderEmerg();
+  }
+  function renderEmerg() {
+    const box = $('emerg');
+    const show = emerg && !emerg.closed && Date.now() / 1000 - emerg.at < 30 * 60;
+    box.hidden = !show;
+    if (!show) return;
+    const q = emerg.q, onair = live.some((x) => x.id === q.id);
+    box.replaceChildren(el('span', { class: 'emerg-ico', 'aria-hidden': 'true' }, '⚠'),
+      el('div', { class: 'emerg-txt' }, el('strong', {}, destName(q) || 'Emergência'), ' · ', callLink(q.call),
+        onair ? ` transmitindo no ${q.dest} agora` : ` transmitiu no ${q.dest} ${ago(emerg.at)}`,
+        el('div', { class: 'muted small' }, [q.name, q.net].filter(Boolean).join(' · '))),
+      listenBtn(q.net, q.dest, destText(q), true),
+      el('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Fechar o aviso de emergência', onclick: () => { emerg.closed = true; renderEmerg(); } }, '✕'));
+  }
+  setInterval(renderEmerg, 30000);
   $('test-sound-tg').onclick = () => { unlock(); playAlert('tg'); };
 
   // ---------- rodadas e destinos favoritos ----------
   const seenRounds = new Set();
-  const favLabel = (k) => { const [net, dest] = k.split('|'); return net === 'BrandMeister' || dest.startsWith(net) ? dest : `${net} · ${dest}`; };
+  const favLabel = (k) => { const [net, dest] = k.split('|'); return net === 'BrandMeister' ? destText({ net, dest }) : dest.startsWith(net) ? dest : `${net} · ${dest}`; };
   const isFavMuted = (k) => localStorage.getItem('mutefav:' + k) === today();
   const ago = (ts) => {
     const s = Math.max(0, Date.now() / 1000 - ts);
@@ -468,14 +513,14 @@
         ? el('span', { class: 'round-gone muted', title: gone.map((c) => c.call).join(', ') }, `+${gone.length} passaram por aqui`) : null;
       box.append(el('div', { class: 'round' + (favs.includes(r.key) ? ' fav' : '') + (r.calling ? ' calling' : '') },
         el('div', { class: 'round-h' },
-          el('span', { class: 'round-dest' }, ...r.protos.map((p) => badge(p)), el('strong', { class: 'round-name' }, dest), r.dest_name ? el('span', { class: 'muted round-sub' }, r.dest_name) : null,
+          el('span', { class: 'round-dest' }, ...r.protos.map((p) => badge(p)), el('strong', { class: 'round-name' }, dest), destName(r) ? el('span', { class: 'muted round-sub' }, destName(r)) : null, ufBadge(r),
             r.calling ? el('span', { class: 'calling-tag', title: 'TG de chamada: muita gente chama e sai para outro TG' }, 'chamada') : null),
           favBtn(r.key)),
         el('div', { class: 'round-meta muted small' }, meta,
           talking.length ? el('span', { class: 'round-live' }, ' · ', el('span', { class: 'live-dot' }), `falando: ${talking.map((c) => c.call).join(', ')}`) : ` · último câmbio ${ago(r.last)}`),
         el('div', { class: 'round-calls' }, ...active.map((c) => el('span', { class: 'round-call' + (c.live ? ' live' : '') + (watch.includes(baseCall(c.call)) ? ' watched' : ''), title: c.name || '' },
           callLink(c.call), c.bridge ? el('span', { class: 'bridge-tag' }, 'ponte') : null)), goneChip),
-        el('div', { class: 'round-foot' }, listenBtn(r.net, r.dest, r.dest_name ? `${r.dest} · ${r.dest_name}` : r.dest, true), callingBtn(r))));
+        el('div', { class: 'round-foot' }, listenBtn(r.net, r.dest, destText(r), true), callingBtn(r))));
     }
   }
   function renderFavs() {

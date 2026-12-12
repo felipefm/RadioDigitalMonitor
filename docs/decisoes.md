@@ -36,6 +36,23 @@ Elas contam no TG, nos destinos e nos modos. Ficam fora de Top indicativos, Indi
 P25 e NXDN não informam o nome. Se o indicativo já apareceu com nome no BrandMeister ou num XLX, o painel usa esse nome. Um nome informado pela própria rede nunca é trocado.
 *Por quê:* o nome já estava no banco. Não precisa de fonte nova nem de guardar dados pessoais de fora.
 
+## Nomes dos TGs
+
+**TG brasileiro sem nome recebe o nome do mapa do DVBrazil.**
+Os TGs estaduais ganham também o selo do estado, por exemplo "TG 72444 · São Paulo SP". O nome enviado pelo BrandMeister tem prioridade. A tabela fica em `app/static/tg-br.js`.
+*Por quê:* o BrandMeister não manda nome para quase nenhum TG brasileiro, e o número sozinho não diz a região.
+
+**O TG estadual não define o estado do operador.**
+*Por quê:* muita gente entra no TG de outro estado para conversar. Usar o TG estragaria o mapa por estado.
+
+**Echotest (724997) e Parrot (9990) são testes de voz.**
+Eles ficam fora das rodadas e dos rankings de destinos, aparecem em cinza no Last Heard e são contados à parte nos Relatórios.
+*Por quê:* a pessoa fala sozinha e ouve a própria voz de volta. Não é conversa.
+
+**Transmissão no TG 724193 (Emergência Nacional) dispara um alerta.**
+Aparece uma faixa vermelha no topo com som próprio. O alerta vale mesmo com filtro de modo ou com os sons de destino silenciados, e some com o ✕ ou depois de 30 minutos.
+*Por quê:* é raro, mas quando acontece alguém pode precisar de ajuda.
+
 ## Modo e rede
 
 **O selo de modo diz como a pessoa entrou, e o selo cinza diz onde ela falou.**

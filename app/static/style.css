@@ -204,3 +204,13 @@ body.has-player .wrap{padding-bottom:110px}
 @media (max-width:640px){.player{padding:10px 14px}.player-meter{display:none}.player-credit{flex-basis:100%}}
 .player-boost{min-height:32px;margin:0;font-size:12px}
 .player-boost.on{border-color:var(--warn);color:#FFD48A}
+
+/* TGs brasileiros: estado, teste de voz, emergência */
+.badge.uf-badge{background:transparent;color:var(--text);border-color:var(--line);font-size:10px;padding:1px 5px;margin-left:6px;vertical-align:1px}
+.badge.test-badge{background:#9AA4B214;color:var(--muted);border-color:#9AA4B255;font-size:10px;padding:1px 5px;margin-left:6px;vertical-align:1px}
+tr.test td{opacity:.55}
+.emerg{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:10px 14px;border:1px solid #FF7A7A88;background:#FF7A7A14;border-radius:10px}
+.emerg[hidden]{display:none}
+.emerg-ico{font-size:22px;color:#FF7A7A;line-height:1}
+.emerg-txt{flex:1;min-width:0}
+.emerg-txt strong{color:#FF7A7A}

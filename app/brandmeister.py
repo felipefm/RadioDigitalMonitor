@@ -18,6 +18,8 @@ from fnmatch import fnmatch
 import aiohttp
 import socketio
 
+from .tgbr import tg_name
+
 log = logging.getLogger("brandmeister")
 
 URL = "https://api.brandmeister.network?version=2"
@@ -189,7 +191,8 @@ class BrandMeister:
             return None
         start = int(p.get("Start") or time.time())
         stop = int(p.get("Stop") or 0)
-        name = p.get("DestinationName") or self.tg_names.get(str(dest_id), "")
+        # nome: o do BrandMeister; sem ele, o da tabela de TGs brasileiros (tg-br.js)
+        name = p.get("DestinationName") or self.tg_names.get(str(dest_id), "") or tg_name(dest_id)
         return {
             "id": p.get("SessionID"),
             "proto": self.proto,

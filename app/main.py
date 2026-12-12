@@ -25,6 +25,7 @@ from .brandmeister import BrandMeister, Filter, base_call
 from .reflectors import make_collectors
 from .reports import Reports
 from .store import Store
+from .tgbr import TEST_DESTS, TG_BR, is_test
 
 
 def env_list(name: str, default: str = "") -> list[str]:
@@ -91,6 +92,9 @@ class Monitor:
         # nome por indicativo, de qualquer rede: completa quem chega sem nome (P25 e NXDN não informam)
         self.call_names: dict[str, str] = self.store.known_names(base_call)
         filled = self.store.fill_names(self.call_names, base_call)
+        tg_filled = self.store.fill_dest_names({f"TG {k}": v["n"] for k, v in TG_BR.items()})
+        if tg_filled:
+            log.info("nomes de TG completados em %d câmbios antigos", tg_filled)
         if filled:
             log.info("nomes completados em %d câmbios antigos", filled)
         self.history_dirty = False
@@ -268,6 +272,8 @@ class Monitor:
         stop = q.get("stop") or q.get("start") or 0
         if not q.get("dest") or time.time() - stop > ROUND_GAP_S:
             return
+        if is_test(q):
+            return   # Echotest/Parrot: a pessoa fala com a própria voz, não é rodada
         key = self.dest_key(q)
         r = self.rounds.get(key)
         if r is None or stop - r["last"] > ROUND_GAP_S:

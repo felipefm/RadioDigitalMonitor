@@ -2,6 +2,8 @@
 import sqlite3
 import time
 
+from .tgbr import TEST_DESTS
+
 
 class Store:
     def __init__(self, path: str):
@@ -80,8 +82,10 @@ class Store:
             f"SELECT COUNT(*) n, COUNT(DISTINCT CASE WHEN bridge = 0 THEN call END) u FROM qso WHERE stop >= ?{w}", (since, *a)
         ).fetchone()
         top = self.db.execute(
-            f"SELECT dest, dest_name, COUNT(*) n FROM qso WHERE stop >= ?{w} GROUP BY dest ORDER BY n DESC LIMIT 5",
-            (since, *a),
+            f"SELECT dest, dest_name, COUNT(*) n FROM qso WHERE stop >= ?{w}"
+            f" AND NOT (net = 'BrandMeister' AND dest IN ({','.join('?' * len(TEST_DESTS))}))"
+            f" GROUP BY dest ORDER BY n DESC LIMIT 5",
+            (since, *a, *sorted(TEST_DESTS)),
         ).fetchall()
         modes = self.db.execute(
             f"SELECT proto, COUNT(*) n FROM qso WHERE stop >= ?{w} GROUP BY proto", (since, *a)
@@ -135,6 +139,15 @@ class Store:
             if name:
                 n += self.db.execute("UPDATE qso SET name = ? WHERE call = ? AND (name IS NULL OR name = '')",
                                      (name, call)).rowcount
+        self.db.commit()
+        return n
+
+    def fill_dest_names(self, names: dict[str, str]) -> int:
+        """Completa o nome dos TGs do BrandMeister gravados sem nome (tabela de TGs brasileiros)."""
+        n = 0
+        for dest, name in names.items():
+            n += self.db.execute("UPDATE qso SET dest_name = ? WHERE net = 'BrandMeister' AND dest = ? "
+                                 "AND (dest_name IS NULL OR dest_name = '')", (name, dest)).rowcount
         self.db.commit()
         return n
 

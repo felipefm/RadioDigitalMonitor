@@ -36,6 +36,10 @@
     return `${Math.floor(s / 3600)} h ${pad(Math.floor((s % 3600) / 60))} min`;
   };
   const dt = (t) => { const d = new Date(t * 1000); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  // TGs brasileiros (tg-br.js): estado dos TGs estaduais e testes de voz
+  const TGB = window.TG_BR || {};
+  const tgOfRow = (destino, rede) => { const m = rede === 'BrandMeister' && /^TG (\d+)$/.exec(destino || ''); return (m && TGB[m[1]]) || null; };
+  const ufTag = (destino, rede) => { const t = tgOfRow(destino, rede); return t && t.uf ? el('span', { class: 'badge uf-badge', title: `TG estadual: ${t.n}` }, t.uf) : null; };
   const badge = (p) => { const c = (MODE[p] || {}).color || '#9AA4B2'; return el('span', { class: 'badge', style: `background:${c}22;color:${c};border-color:${c}55` }, p); };
 
   // ---------- tooltip ----------
@@ -129,7 +133,7 @@
     };
   });
 
-  let ordem = 'cambios', fichaCall = '', destAll = false, callsAll = false, lastDest = [], lastCalls = [];
+  let ordem = 'cambios', fichaCall = '', destAll = false, callsAll = false, lastDest = [], lastTests = [], lastCalls = [];
   let seq = 0;
   async function load() {
     const my = ++seq;
@@ -138,7 +142,7 @@
         get('resumo'), get('calor'), get('modos'), get('destinos'), get('indicativos', { ordem }), get('novos'), get('estados')]);
       if (my !== seq) return;
       renderResumo(res); renderHeat(calor); renderStack(modos);
-      lastDest = dest; renderDest(); lastCalls = calls; renderCalls(); renderNew(novos, res.desde); renderMap(estados);
+      lastTests = dest.filter((r) => (tgOfRow(r.destino, r.rede) || {}).teste); lastDest = dest.filter((r) => !lastTests.includes(r)); renderDest(); lastCalls = calls; renderCalls(); renderNew(novos, res.desde); renderMap(estados);
       $('ficha-list').replaceChildren(...calls.slice(0, 50).map((c) => el('option', { value: c.indicativo })));
       if (fichaCall) loadFicha(fichaCall, false);
     } catch (e) {
@@ -290,12 +294,16 @@
     const tb = $('t-dest');
     tb.replaceChildren(...(rows.length ? rows.map(({ r, pos }) => el('tr', {},
       el('td', { class: 'num rank' }, pos),
-      el('td', {}, el('strong', {}, r.destino), r.nome ? el('span', { class: 'muted' }, ` · ${r.nome}`) : null,
+      el('td', {}, el('strong', {}, r.destino), r.nome ? el('span', { class: 'muted' }, ` · ${r.nome}`) : null, ufTag(r.destino, r.rede),
         r.via_ponte ? el('span', { class: 'bridge-tag', title: 'Câmbios retransmitidos por ponte/repetidora' }, `${nf(r.via_ponte)} via ponte`) : null),
       el('td', {}, r.rede), el('td', {}, badge(r.modo)),
       el('td', { class: 'num' }, inbar(r.cambios, max)), el('td', { class: 'num' }, nf(r.indicativos)),
       el('td', { class: 'num' }, r.tempo_s ? dur(r.tempo_s) : '—'))) : [q.trim() ? noMatch(7, q) : el('tr', {}, el('td', { colspan: '7', class: 'muted' }, 'Sem dados no período.'))]));
     moreBtn('more-dest', lastDest.length, rows.length, destAll, q);
+    const tn = $('dest-tests');
+    tn.hidden = !lastTests.length;
+    tn.replaceChildren('Testes de voz, fora do ranking: ', ...lastTests.map((r) => el('span', { class: 'test-item' },
+      el('span', { class: 'badge test-badge' }, 'TESTE'), ` ${r.destino.replace('TG ', '')} ${r.nome || ''} · ${nf(r.cambios)}`)));
   }
   $('q-dest').oninput = renderDest;
   $('more-dest').onclick = () => { destAll = !destAll; renderDest(); };
@@ -368,7 +376,7 @@
       el('div', { class: 'table-box short' }, el('table', { class: 'rep' },
         el('thead', {}, el('tr', {}, el('th', {}, 'Destino'), el('th', {}, 'Rede'), el('th', {}, 'Modo'), el('th', { class: 'num' }, 'Câmbios'), el('th', { class: 'num' }, 'Tempo'), el('th', {}, 'Última vez'))),
         el('tbody', {}, ...f.por_destino.map((x) => el('tr', {},
-          el('td', {}, el('strong', {}, x.destino), x.nome ? el('span', { class: 'muted' }, ` · ${x.nome}`) : null), el('td', {}, x.rede), el('td', {}, badge(x.modo)),
+          el('td', {}, el('strong', {}, x.destino), x.nome ? el('span', { class: 'muted' }, ` · ${x.nome}`) : null, ufTag(x.destino, x.rede)), el('td', {}, x.rede), el('td', {}, badge(x.modo)),
           el('td', { class: 'num' }, inbar(x.cambios, dmax)), el('td', { class: 'num' }, x.tempo_s ? dur(x.tempo_s) : '—'), el('td', { class: 'muted mono' }, dt(x.ultima))))))),
       el('div', { class: 'ficha-h' }, `Últimas aparições (${Math.min(200, r.cambios)})`),
       el('div', { class: 'table-box short' }, el('table', { class: 'rep' },

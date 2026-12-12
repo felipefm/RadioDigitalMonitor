@@ -87,3 +87,5 @@ table.rep{width:100%;border-collapse:collapse;font-size:13px}
 .rep-search{width:100%;min-height:36px;margin:0 0 10px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:0 10px;font:inherit;font-size:13px}
 .rep-search:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .rep th.rank,.rep td.rank{width:1%;padding-right:4px;color:var(--muted)}
+.dest-tests{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.dest-tests .badge.test-badge{margin-left:0;margin-right:2px}
