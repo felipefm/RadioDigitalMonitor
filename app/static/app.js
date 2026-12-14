@@ -536,8 +536,8 @@
         onclick: () => { if (isFavMuted(k)) localStorage.removeItem('mutefav:' + k); else localStorage.setItem('mutefav:' + k, today()); renderFavs(); } }, muted ? '🔕' : '🔔');
       const del = el('button', { class: 'icon-btn', type: 'button', title: 'Tirar dos favoritos', 'aria-label': `Tirar ${favLabel(k)} dos favoritos`,
         onclick: () => { if (confirm(`Tirar ${favLabel(k)} dos favoritos?`)) send({ cmd: 'fav_remove', key: k }); } }, '✕');
-      box.append(el('div', { class: 'watch-row' + (r ? ' onair' : '') },
-        el('span', { class: 'wdot' }), el('span', { class: 'mono wcall fav-name' }, favLabel(k)), el('span', { class: 'wst' }, txt),
+      box.append(el('div', { class: 'watch-row fav-row' + (r ? ' onair' : '') },
+        el('span', { class: 'wdot' }), el('span', { class: 'mono wcall fav-name', title: favLabel(k) }, favLabel(k)), el('span', { class: 'wst', title: txt }, txt),
         listenBtn(...k.split('|'), favLabel(k), true), mute, del));
     }
     // ouvir todos os TGs favoritos do BrandMeister de uma vez

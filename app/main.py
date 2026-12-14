@@ -551,39 +551,42 @@ def _csv(rows: list[dict], nome: str) -> Response:
 
 @app.get("/api/relatorio/{nome}")
 def relatorio(nome: str, de: int, ate: int, modos: str = "", indicativo: str = "",
-              ordem: str = "cambios", formato: str = "json", pontes: int = 0):
+              ordem: str = "cambios", formato: str = "json", pontes: int = 0, rede: str = ""):
     """Relatórios do histórico. Não conta como alguém olhando (não liga a coleta)."""
     ms = [m for m in modos.split(",") if m in ALL_MODES]
     p = bool(pontes)   # incluir pontes/repetidoras (padrão: não)
+    rede = rede.strip()[:24]   # vazio = todas as redes
     if ate <= de:
         raise HTTPException(400, "período inválido")
     if nome == "resumo":
-        data = reports.resumo(de, ate, ms, p); rows = [data]
+        data = reports.resumo(de, ate, ms, p, rede); rows = [data]
+    elif nome == "redes":
+        data = rows = reports.redes(de, ate, ms, p)
     elif nome == "calor":
-        data = rows = reports.calor(de, ate, ms, p)
+        data = rows = reports.calor(de, ate, ms, p, rede)
     elif nome == "destinos":
-        data = rows = reports.destinos(de, ate, ms, pontes=p)
+        data = rows = reports.destinos(de, ate, ms, pontes=p, rede=rede)
     elif nome == "indicativos":
-        data = rows = reports.indicativos(de, ate, ms, ordem, pontes=p)
+        data = rows = reports.indicativos(de, ate, ms, ordem, pontes=p, rede=rede)
     elif nome == "modos":
-        data = reports.modos(de, ate, ms, p); rows = data["linhas"]
+        data = reports.modos(de, ate, ms, p, rede); rows = data["linhas"]
     elif nome == "estados":
         data = reports.estados(de, ate, ms, monitor.radioid.uf_of, base_call, UFS, pontes=p,
-                               uf_prefixo=uf_por_prefixo, e_br=e_brasileiro)
+                               uf_prefixo=uf_por_prefixo, e_br=e_brasileiro, rede=rede)
         rows = data["estados"]
     elif nome == "novos":
-        data = rows = reports.novos(de, ate, ms)
+        data = rows = reports.novos(de, ate, ms, rede=rede)
     elif nome == "ficha":
         c = base_call(indicativo)
         if not c:
             raise HTTPException(400, "informe o indicativo")
-        data = reports.ficha(de, ate, ms, c); rows = data["ultimas"]
+        data = reports.ficha(de, ate, ms, c, rede); rows = data["ultimas"]
         nome = f"ficha-{c}"
     else:
         raise HTTPException(404, "relatório desconhecido")
     if formato == "csv":
         dia = lambda t: time.strftime("%Y%m%d", time.localtime(t))  # noqa: E731
-        return _csv(rows, f"{nome}-{dia(de)}-{dia(ate - 1)}")
+        return _csv(rows, f"{nome}{'-' + re.sub(r'[^A-Za-z0-9]+', '', rede) if rede else ''}-{dia(de)}-{dia(ate - 1)}")
     return data
 
 

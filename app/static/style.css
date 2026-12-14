@@ -154,6 +154,10 @@ footer{text-align:center}
 .fav-btn{font-size:16px;color:var(--muted)}
 .fav-btn.on{color:var(--watch)}
 .fav-name{min-width:0;white-space:nowrap}
+/* favoritos: nome inteiro na 1ª linha; situação e botões (🎧, 🔔, ✕) na 2ª, sem um passar por cima do outro */
+.fav-row{flex-wrap:wrap;row-gap:2px}
+.fav-row .fav-name{flex:1 1 calc(100% - 24px);overflow:hidden;text-overflow:ellipsis}
+.fav-row .wst{flex:1 1 0;text-align:left;padding-left:16px}
 #fav-msg{color:var(--bad);margin-bottom:6px}
 .round-btns{display:flex;align-items:center;gap:6px;flex:none}
 .calling-btn{min-height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--muted);font:inherit;font-size:11px;cursor:pointer;white-space:nowrap}

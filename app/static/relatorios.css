@@ -89,3 +89,8 @@ table.rep{width:100%;border-collapse:collapse;font-size:13px}
 .rep th.rank,.rep td.rank{width:1%;padding-right:4px;color:var(--muted)}
 .dest-tests{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
 .dest-tests .badge.test-badge{margin-left:0;margin-right:2px}
+
+/* menu Rede: combina com os botões de modo (ex.: XLX026 + YSF) */
+.rede-pick{display:inline-flex;align-items:center;gap:6px}
+.rede-pick select{margin:0}
+.rede-pick select.on{border-color:var(--blue);color:var(--text)}

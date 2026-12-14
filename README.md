@@ -138,6 +138,7 @@ Dá para ouvir **até 5 TGs ao mesmo tempo**.
 Aba **Relatórios** (`/relatorios.html`). Ela só lê o histórico guardado: abrir esta aba **não liga a coleta** e não gasta rede.
 
 - **Período**: hoje, 7 dias, 30 dias, 1 ano ou datas escolhidas. Usa o mesmo filtro de modos do monitor.
+- **Rede**: menu ao lado dos modos (BrandMeister, TGIF, XLX026, REF018…, só as que têm câmbios no período). Combina com os modos: *XLX026* traz tudo do XLX026, em qualquer modo; *XLX026 + YSF* só quem entrou por YSF lá. Vale para todos os cards, a ficha e os CSVs, e fica só nos Relatórios.
 - **Resumo**: câmbios, indicativos diferentes, destinos e tempo no ar.
 - **Quando a rede fica movimentada**: mapa de calor de dia da semana × hora.
 - **Atividade por modo**: barras empilhadas, por hora (hoje), por dia (até 3 meses) ou por semana (períodos maiores).

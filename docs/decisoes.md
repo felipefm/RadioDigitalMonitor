@@ -103,6 +103,10 @@ DMR ID brasileiro sem indicativo conta como brasileiro sem estado.
 O relatório é o mesmo `relatorios.html`, só que exibido dentro do Monitor. Aberto direto pelo endereço, ele funciona sozinho.
 *Por quê:* trocar de página fecha a anterior, e o navegador encerra junto o som do 🎧 Ouvir e os alertas.
 
+**Nos Relatórios, além do modo, dá para filtrar a rede.**
+O modo diz com que rádio a pessoa falou (DMR, YSF, D-STAR…). A rede diz por onde (BrandMeister, TGIF, XLX026…). Os dois filtros se combinam. O menu fica só nos Relatórios, e o Monitor segue só com os modos.
+*Por quê:* só pelo modo não dá para separar a TGIF do BrandMeister, que são os dois DMR, nem ver tudo de um XLX, onde cada um entra com um rádio. Um botão por rede encheria a tela, porque são mais de 12.
+
 **O filtro de modo só muda a tela.**
 A coleta continua, e cada navegador lembra o seu filtro.
 

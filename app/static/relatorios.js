@@ -66,6 +66,7 @@
   const PERIODS = [['hoje', 'Hoje'], ['7d', '7 dias'], ['30d', '30 dias'], ['1a', '1 ano'], ['custom', 'Escolher datas']];
   let period = localStorage.getItem('repPeriod') || '7d';
   let incBridges = localStorage.getItem('incPontes') === '1';   // a mesma escolha do monitor
+  let rede = localStorage.getItem('repRede') || '';             // '' = todas as redes
   let modeFilter = [];
   try { modeFilter = JSON.parse(localStorage.getItem('modeFilter') || '[]').filter((k) => MODE[k]); } catch { modeFilter = []; }
   const isoDay = (d) => d.toLocaleDateString('sv');
@@ -116,10 +117,27 @@
     renderChips(); load();
   }
 
+  // ---------- menu Rede ----------
+  // grupos: as redes DMR, os refletores (XLX/REF/…) e P25/NXDN; só entram redes com câmbios no período
+  const redeGroup = (n) => (n === 'BrandMeister' || n === 'TGIF' ? 'DMR' : /^(P25|NXDN)\b/.test(n) ? 'P25 / NXDN' : 'Refletores');
+  function renderRedes(list) {
+    const sel = $('rede');
+    const rows = [...list];
+    if (rede && !rows.some((r) => r.rede === rede)) rows.push({ rede, cambios: 0 });   // a escolhida fica, mesmo sem câmbios
+    const groups = {};
+    for (const r of rows) (groups[redeGroup(r.rede)] ||= []).push(r);
+    sel.replaceChildren(el('option', { value: '' }, 'Todas as redes'),
+      ...['DMR', 'Refletores', 'P25 / NXDN'].filter((g) => groups[g]).map((g) => el('optgroup', { label: g },
+        ...groups[g].map((r) => el('option', { value: r.rede }, `${r.rede} · ${nf(r.cambios)}`)))));
+    sel.value = rede;
+    sel.classList.toggle('on', !!rede);
+  }
+  $('rede').onchange = (e) => { rede = e.target.value; localStorage.setItem('repRede', rede); $('rede').classList.toggle('on', !!rede); load(); };
+
   // ---------- dados ----------
   const url = (nome, extra = {}) => {
     const [de, ate] = range();
-    const q = new URLSearchParams({ de: String(Math.floor(de)), ate: String(Math.floor(ate)), modos: modeFilter.join(','), pontes: incBridges ? '1' : '0', ...extra });
+    const q = new URLSearchParams({ de: String(Math.floor(de)), ate: String(Math.floor(ate)), modos: modeFilter.join(','), pontes: incBridges ? '1' : '0', rede, ...extra });
     return `api/relatorio/${nome}?${q}`;
   };
   const get = (nome, extra) => fetch(url(nome, extra)).then((r) => { if (!r.ok) throw new Error(r.statusText); return r.json(); });
@@ -154,9 +172,10 @@
   async function load() {
     const my = ++seq;
     try {
-      const [res, calor, modos, dest, calls, novos, estados] = await Promise.all([
-        get('resumo'), get('calor'), get('modos'), get('destinos'), get('indicativos', { ordem }), get('novos'), get('estados')]);
+      const [res, calor, modos, dest, calls, novos, estados, redes] = await Promise.all([
+        get('resumo'), get('calor'), get('modos'), get('destinos'), get('indicativos', { ordem }), get('novos'), get('estados'), get('redes')]);
       if (my !== seq) return;
+      renderRedes(redes);
       renderResumo(res); renderHeat(calor); renderStack(modos);
       lastTests = dest.filter((r) => (tgOfRow(r.destino, r.rede) || {}).teste); lastDest = dest.filter((r) => !lastTests.includes(r)); renderDest(); lastCalls = calls; renderCalls(); renderNew(novos, res.desde); renderMap(estados);
       $('ficha-list').replaceChildren(...calls.slice(0, 50).map((c) => el('option', { value: c.indicativo })));
@@ -370,7 +389,7 @@
     fichaCall = f.indicativo; $('ficha-csv').disabled = false;
     const box = $('ficha'); box.className = '';
     const r = f.resumo;
-    if (!r.cambios) { box.className = 'muted small'; box.textContent = `${f.indicativo}: nenhum câmbio no período e modos escolhidos.`; return; }
+    if (!r.cambios) { box.className = 'muted small'; box.textContent = `${f.indicativo}: nenhum câmbio no período, modos e rede escolhidos.`; return; }
     const kp = (l, v) => el('div', {}, el('div', { class: 'l' }, l), el('div', { class: 'v' }, v));
     const hours = Array(24).fill(0); for (const x of f.por_hora) hours[x.hora] = x.cambios;
     const hmax = Math.max(1, ...hours);
