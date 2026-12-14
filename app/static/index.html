@@ -14,7 +14,7 @@
     <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#7DB4FF" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>
     <div>
       <h1>Radio Digital Monitor</h1>
-      <div class="muted small">DMR via BrandMeister · D-STAR, YSF, DMR e M17 via refletores XLX/REF</div>
+      <div class="muted small">DMR via BrandMeister e TGIF · D-STAR, YSF, DMR e M17 via refletores XLX/REF</div>
     </div>
     <span id="pill" class="pill">conectando…</span>
     <nav class="tabs" aria-label="Seções">
@@ -120,7 +120,7 @@
     <h2>Destinos favoritos</h2>
     <div class="muted small" style="margin-bottom:10px">Alerta quando começa uma rodada no TG ou módulo</div>
     <form id="fav-form" class="watch-form" autocomplete="off">
-      <input id="fav-input" type="text" maxlength="12" placeholder="Ex.: 724 ou XLX026 C" aria-label="TG ou módulo de refletor" spellcheck="false">
+      <input id="fav-input" type="text" maxlength="16" placeholder="Ex.: 724, TGIF 72464, XLX026 C" aria-label="TG ou módulo de refletor" spellcheck="false">
       <button class="btn sm" type="submit">Adicionar</button>
     </form>
     <div id="fav-msg" class="small" hidden></div>
@@ -133,7 +133,7 @@
 </aside>
 </div>
 
-<footer class="muted small">Dados: feed público Last Heard do BrandMeister e dashboards públicos dos refletores. Refletores sem duração informada aparecem com "—".</footer>
+<footer class="muted small">Dados: feed público Last Heard do BrandMeister, Live Watch da TGIF e dashboards públicos dos refletores. Refletores sem duração informada aparecem com "—".</footer>
 </div>
 <script src="tg-br.js"></script>
 <script src="listen.js"></script>

@@ -17,7 +17,7 @@
     const c = colorOf(p);
     return el('span', { class: 'badge', style: `background:${c}22;color:${c};border-color:${c}55` }, p);
   };
-  // selo cinza da rede (BrandMeister ou refletor), ao lado do selo do modo
+  // selo cinza da rede (BrandMeister, TGIF ou refletor), ao lado do selo do modo
   const netBadge = (net) => net ? el('span', { class: 'badge net-badge', title: `Rede: ${net}` }, net === 'BrandMeister' ? 'BM' : net) : null;
   const durText = (q) => (q.dur == null ? '—' : `${q.dur}s`);
 
@@ -65,7 +65,7 @@
   const baseCall = (c) => (String(c || '').toUpperCase().split(/[\/\-\s]+/).find(Boolean) || '');
   // ponte/repetidora: o ID retransmite outras pessoas, então não é "o vigiado falando"
   const watchedOf = (q) => { if (q.bridge) return null; const b = baseCall(q.call); return watch.includes(b) ? b : null; };
-  const bridgeTag = (q) => (q.bridge ? el('span', { class: 'bridge-tag', title: 'Este DMR ID retransmite outras pessoas (ponte/repetidora): o BrandMeister não informa quem está falando.' }, 'ponte/repetidora') : null);
+  const bridgeTag = (q) => (q.bridge ? el('span', { class: 'bridge-tag', title: 'Este DMR ID retransmite outras pessoas (ponte/repetidora): a rede DMR não informa quem está falando.' }, 'ponte/repetidora') : null);
 
   // ---------- conexão ----------
   function connect() {
@@ -247,7 +247,7 @@
     const top = $('top'); top.replaceChildren();
     if (!s.top.length) top.append(el('div', { class: 'muted small' }, 'Sem dados na última hora.'));
     s.top.forEach((t, i) => top.append(el('div', { class: 'list-row' },
-      el('span', {}, el('span', { class: 'mono muted', style: 'margin-right:8px' }, `#${i + 1}`), t.dest_name ? `${t.dest} · ${t.dest_name}` : t.dest),
+      el('span', {}, el('span', { class: 'mono muted', style: 'margin-right:8px' }, `#${i + 1}`), (t.net && t.net !== 'BrandMeister' && !t.dest.startsWith(t.net) ? `${t.net} · ` : '') + (t.dest_name ? `${t.dest} · ${t.dest_name}` : t.dest)),
       el('span', { class: 'mono' }, `${t.n} QSOs`))));
     const before = watch.join();
     watchData = s.watch;
@@ -565,6 +565,8 @@
     t = t.trim().toUpperCase().replace(/\s+/g, ' ');
     let m = t.match(/^(?:TG ?)?(\d{2,9})$/);
     if (m) return `BrandMeister|TG ${m[1]}`;
+    m = t.match(/^TGIF (?:TG ?)?(\d{2,9})$/);   // TGIF: os números de TG não são os mesmos do BrandMeister
+    if (m) return `TGIF|TG ${m[1]}`;
     m = t.match(/^((?:XLX|REF|XRF|DCS|URF)[A-Z0-9]{3}) ?([A-Z])$/);
     if (m) return `${m[1]}|${m[1]} ${m[2]}`;
     return null;
@@ -573,7 +575,7 @@
   $('fav-form').onsubmit = (e) => {
     e.preventDefault();
     const k = parseFav($('fav-input').value);
-    if (!k) { showFavMsg('Digite um TG (ex.: 724) ou um módulo de refletor (ex.: XLX026 C).'); return; }
+    if (!k) { showFavMsg('Digite um TG do BrandMeister (ex.: 724), um TG da TGIF (ex.: TGIF 72464) ou um módulo de refletor (ex.: XLX026 C).'); return; }
     if (favs.includes(k)) { showFavMsg(`${favLabel(k)} já está nos favoritos.`); return; }
     showFavMsg(''); send({ cmd: 'fav_add', key: k }); $('fav-input').value = '';
   };

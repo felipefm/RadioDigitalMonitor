@@ -26,6 +26,7 @@ from .reflectors import make_collectors
 from .reports import Reports
 from .store import Store
 from .tgbr import TEST_DESTS, TG_BR, is_test
+from .tgif import TGIF
 
 
 def env_list(name: str, default: str = "") -> list[str]:
@@ -43,7 +44,7 @@ FAV_MAX = 30
 ROUND_GAP_S = 300     # rodada: 2+ indicativos no mesmo destino sem pausa maior que isso
 ROUND_WINDOW_S = 600  # participantes "ativos" de uma rodada: quem falou nos últimos 10 min
 FAV_RE = re.compile(r"[A-Za-z0-9 .-]{2,24}\|[A-Za-z0-9 .-]{2,24}")
-# DMR IDs que retransmitem outras pessoas (ponte/repetidora): o BrandMeister só mostra o ID da ponte
+# DMR IDs que retransmitem outras pessoas (ponte/repetidora): a rede DMR só mostra o ID da ponte
 BRIDGE_IDS = sorted({int(x) for x in env_list("PONTES_DMR_ID") if x.isdigit()})
 BRIDGE_CALLS = sorted({base_call(x) for x in env_list("PONTES_INDICATIVOS")} - {""})
 REFLECTORS = env_list("REFLETORES")
@@ -74,15 +75,20 @@ class Monitor:
         self.favs: list[str] = json.loads(saved) if saved else []
         saved = self.store.get("calling")   # TGs de chamada (muita gente chama e sai): card compacto
         self.calling: list[str] = json.loads(saved) if saved else ["BrandMeister|TG 724"]
-        self.flt.set_favs(self._fav_tgs())
+        # TGIF: mesmo filtro do BrandMeister, mas com os TGs favoritos da TGIF (os números não batem entre as redes)
+        self.flt_tgif = Filter(env_list("FILTRO_TG", "724*"), env_list("FILTRO_ID_ORIGEM", "724"), self.watch)
+        self.flt.set_favs(self._fav_tgs(BrandMeister.net))
+        self.flt_tgif.set_favs(self._fav_tgs(TGIF.net))
         # rodadas: chave "rede|destino" -> {first, last, n, calls{...}}
         self.rounds: dict[str, dict] = {}
         for q in self.store.since(time.time() - ROUND_GAP_S):
             self.track_round(q)
         self.rounds_sent = ""
         self.bm = BrandMeister(self.on_qso, self.flt)
+        self.tgif = TGIF(self.on_qso, self.flt_tgif)
+        self.dmr_nets = {self.bm.net, self.tgif.net}   # redes DMR: DMR ID igual em todas (RadioID)
         self.reflectors = make_collectors(REFLECTORS, G4KLX_REFLECTORS, self.on_qso, REFLECTOR_POLL_S)
-        self.collectors = [self.bm, *self.reflectors]
+        self.collectors = [self.bm, self.tgif, *self.reflectors]
         # indicativo -> [{"stop": t, "nets": {...}}]: a mesma transmissão vista em refletores interligados
         self.recent_calls: dict[str, list[dict]] = {}
         # BrandMeister manda o "fim" 2x: o 1º tem a duração certa, mas às vezes vem sem indicativo/nome
@@ -145,11 +151,11 @@ class Monitor:
         if not q.get("id"):
             return
         backfill = bool(q.pop("_backfill", False))
-        if q.get("net") == self.bm.net and q.get("src_id"):
+        if q.get("net") in self.dmr_nets and q.get("src_id"):
             sid = q["src_id"]
             if q["call"] in (str(sid), "?"):
                 known = self.id_calls.get(sid)
-                if known:   # mostra o indicativo conhecido enquanto o BrandMeister não manda
+                if known:   # mostra o indicativo conhecido enquanto a rede não manda
                     q["call"], q["name"], q["_id_lookup"] = known[0], q.get("name") or known[1], True
             elif re.search(r"[A-Za-z]", q["call"]):
                 self.id_calls[sid] = (q["call"], q.get("name") or "")
@@ -159,7 +165,7 @@ class Monitor:
                 self.call_names[b] = q["name"]
             elif self.call_names.get(b):
                 q["name"] = self.call_names[b]
-        q["bridge"] = 1 if ((q.get("net") == self.bm.net and q.get("src_id") in BRIDGE_IDS)
+        q["bridge"] = 1 if ((q.get("net") in self.dmr_nets and q.get("src_id") in BRIDGE_IDS)
                             or base_call(q.get("call") or "") in BRIDGE_CALLS) else 0
         if kind == "gone":
             if self.live.pop(q["id"], None) is not None:
@@ -187,6 +193,8 @@ class Monitor:
                         return
                     q = merged
                 self.bm_stopped[q["id"]] = (time.time(), q)
+            elif q["net"] == self.tgif.net:
+                pass   # a TGIF manda o fim uma vez só (o coletor deduz pelo silêncio)
             else:
                 # mesma chamada vista em refletores interligados (ex.: REF018 + XLX070)
                 # (só junta entre refletores diferentes: o mesmo refletor repetindo o indicativo é outra fala)
@@ -261,6 +269,7 @@ class Monitor:
         self.watch = sorted(set(calls))
         self.store.set("watch", json.dumps(self.watch))
         self.flt.set_watch(self.watch)
+        self.flt_tgif.set_watch(self.watch)
         await self.send_stats()
 
     # ---------- rodadas e destinos favoritos ----------
@@ -340,11 +349,11 @@ class Monitor:
         self.rounds_sent = ""
         await self.broadcast(self.rounds_msg())
 
-    def _fav_tgs(self) -> set[int]:
+    def _fav_tgs(self, which: str) -> set[int]:
         out = set()
         for k in self.favs:
             net, _, dest = k.partition("|")
-            if net == BrandMeister.net:
+            if net == which:
                 m = re.fullmatch(r"TG (\d+)", dest)
                 if m:
                     out.add(int(m.group(1)))
@@ -353,7 +362,8 @@ class Monitor:
     async def set_favs(self, favs: list[str]) -> None:
         self.favs = sorted(set(favs))
         self.store.set("favs", json.dumps(self.favs))
-        self.flt.set_favs(self._fav_tgs())
+        self.flt.set_favs(self._fav_tgs(BrandMeister.net))
+        self.flt_tgif.set_favs(self._fav_tgs(TGIF.net))
         self.rounds_sent = ""
         await self.broadcast(self.rounds_msg())
 
@@ -383,11 +393,13 @@ class Monitor:
             if day != self.day:
                 self.day, self.bytes_today = day, 0
             self.bytes_today += delta
-            # sessões ao vivo que nunca receberam "stop" (ou BrandMeister caiu no meio)
+            # sessões ao vivo que nunca receberam "stop" (ou a rede caiu no meio)
             bm_down = self.bm.state != "conectado"
+            tgif_down = self.tgif.state != "conectado"
             for sid, t in list(self.live_seen.items()):
-                is_bm = self.live.get(sid, {}).get("net") == self.bm.net
-                if (is_bm and bm_down) or now - t > (BM_STALE_S if is_bm else STALE_LIVE_S):
+                net = self.live.get(sid, {}).get("net")
+                is_bm = net == self.bm.net
+                if (is_bm and bm_down) or (net == self.tgif.net and tgif_down) or now - t > (BM_STALE_S if is_bm else STALE_LIVE_S):
                     self.live.pop(sid, None)
                     self.live_seen.pop(sid, None)
                     self.live_dirty = True

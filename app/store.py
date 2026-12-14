@@ -30,12 +30,12 @@ class Store:
 
     def mark_bridges(self, ids: list[int], calls: list[str] = ()) -> None:
         """Reaplica as listas de pontes em todo o histórico (podem mudar no compose).
-        ids: DMR IDs no BrandMeister; calls: indicativo base, em qualquer rede (PY2KCT pega PY2KCT/R, PY2KCT-B…)."""
+        ids: DMR IDs nas redes DMR (BrandMeister e TGIF); calls: indicativo base, em qualquer rede (PY2KCT pega PY2KCT/R, PY2KCT-B…)."""
         marks = ",".join("?" * len(ids)) or "NULL"
         by_call = " OR ".join("upper(call) = ? OR upper(call) LIKE ? OR upper(call) LIKE ? OR upper(call) LIKE ?"
                               for _ in calls) or "0"
         args = [*ids] + [v for c in calls for v in (c, f"{c}/%", f"{c}-%", f"{c} %")]
-        self.db.execute(f"UPDATE qso SET bridge = CASE WHEN (net = 'BrandMeister' AND src_id IN ({marks})) "
+        self.db.execute(f"UPDATE qso SET bridge = CASE WHEN (net IN ('BrandMeister', 'TGIF') AND src_id IN ({marks})) "
                         f"OR ({by_call}) THEN 1 ELSE 0 END", args)
         self.db.commit()
 
@@ -82,9 +82,9 @@ class Store:
             f"SELECT COUNT(*) n, COUNT(DISTINCT CASE WHEN bridge = 0 THEN call END) u FROM qso WHERE stop >= ?{w}", (since, *a)
         ).fetchone()
         top = self.db.execute(
-            f"SELECT dest, dest_name, COUNT(*) n FROM qso WHERE stop >= ?{w}"
+            f"SELECT net, dest, MAX(dest_name) dest_name, COUNT(*) n FROM qso WHERE stop >= ?{w}"
             f" AND NOT (net = 'BrandMeister' AND dest IN ({','.join('?' * len(TEST_DESTS))}))"
-            f" GROUP BY dest ORDER BY n DESC LIMIT 5",
+            f" GROUP BY net, dest ORDER BY n DESC LIMIT 5",   # por rede: TG 72444 do BM não é o da TGIF
             (since, *a, *sorted(TEST_DESTS)),
         ).fetchall()
         modes = self.db.execute(
@@ -114,9 +114,9 @@ class Store:
         self.db.commit()
 
     def known_ids(self) -> dict[int, tuple[str, str]]:
-        """DMR ID -> (indicativo, nome) mais recente visto no BrandMeister."""
+        """DMR ID -> (indicativo, nome) mais recente visto nas redes DMR (BrandMeister e TGIF)."""
         out: dict[int, tuple[str, str]] = {}
-        for r in self.db.execute("SELECT src_id, call, name FROM qso WHERE net = 'BrandMeister' AND src_id > 0 "
+        for r in self.db.execute("SELECT src_id, call, name FROM qso WHERE net IN ('BrandMeister', 'TGIF') AND src_id > 0 "
                                  "AND call GLOB '*[A-Za-z]*' ORDER BY stop"):
             out[r["src_id"]] = (r["call"], r["name"] or "")
         return out

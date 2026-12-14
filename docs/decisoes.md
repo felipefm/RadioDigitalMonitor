@@ -8,6 +8,14 @@ As redes digitais não entregam tudo pronto: cada uma informa coisas diferentes 
 Entram os TGs que começam com 724 e quem tem DMR ID brasileiro (724…). Indicativos vigiados e TGs favoritos entram de qualquer lugar.
 *Por quê:* o feed do BrandMeister é mundial. Guardar tudo encheria o disco com conversas que ninguém vai olhar.
 
+**TGIF: a mesma regra do BrandMeister.**
+Entram TGs 724… e DMR IDs 724…, mais vigiados e TGs favoritos da TGIF.
+*Por quê:* o feed da TGIF também é mundial. Usar a mesma regra deixa as duas redes DMR comparáveis.
+
+**TGIF: o fim do câmbio é deduzido pelo silêncio.**
+A TGIF manda um aviso a cada ~15 s enquanto a pessoa fala, mas não avisa quando ela solta o PTT. Depois de 40 s sem aviso, o câmbio é dado por encerrado. Por isso o card "Transmitindo agora" da TGIF fica até ~40 s a mais na tela. A duração (do 1º ao último aviso) é aproximada, e um câmbio curto, com um aviso só, fica sem duração ("—").
+*Por quê:* é a única pista que a TGIF dá. Esperar menos cortaria câmbios longos em pedaços, porque às vezes o aviso atrasa até ~30 s.
+
 **Câmbios antigos reenviados são descartados.**
 Um "fim de câmbio" que chega mais de 3 minutos atrasado não é gravado. Se o atraso vira rotina, aparece o aviso "BrandMeister atrasado".
 *Por quê:* ao reconectar, o BrandMeister reenvia sessões antigas, e elas apareceriam como se fossem agora.
@@ -38,6 +46,10 @@ P25 e NXDN não informam o nome. Se o indicativo já apareceu com nome no BrandM
 
 ## Nomes dos TGs
 
+**Cada rede DMR tem os seus TGs.**
+O mesmo número é outro TG em outra rede: 72444 é São Paulo no BrandMeister e ARSATC na TGIF. Rodadas e favoritos são separados por rede, e um TG da TGIF aparece como "TGIF · TG 72464". Os nomes dos TGs da TGIF vêm da própria TGIF. A tabela do DVBrazil vale só para o BrandMeister.
+*Por quê:* juntar os dois misturaria conversas que não têm nada a ver uma com a outra.
+
 **TG brasileiro sem nome recebe o nome do mapa do DVBrazil.**
 Os TGs estaduais ganham também o selo do estado, por exemplo "TG 72444 · São Paulo SP". O nome enviado pelo BrandMeister tem prioridade. A tabela fica em `app/static/tg-br.js`.
 *Por quê:* o BrandMeister não manda nome para quase nenhum TG brasileiro, e o número sozinho não diz a região.
@@ -56,11 +68,11 @@ Aparece uma faixa vermelha no topo com som próprio. O alerta vale mesmo com fil
 ## Modo e rede
 
 **O selo de modo diz como a pessoa entrou, e o selo cinza diz onde ela falou.**
-Num XLX multimodo (ex.: XLX026 C), um aparece "DMR" e outro "YSF" na mesma conversa. O selo cinza ("BM", "XLX026") mostra a rede.
-*Por quê:* o XLX converte entre os modos. O modo mostra o equipamento de cada um, e a rede evita confundir DMR num XLX com o BrandMeister.
+Num XLX multimodo (ex.: XLX026 C), um aparece "DMR" e outro "YSF" na mesma conversa. O selo cinza ("BM", "TGIF", "XLX026") mostra a rede. BrandMeister e TGIF são sempre DMR, e mesmo assim mostram os dois selos, como todas as redes.
+*Por quê:* o XLX converte entre os modos. O modo mostra o equipamento de cada um, e a rede evita confundir DMR num XLX com o BrandMeister ou a TGIF. O DMR é a "língua" do rádio. BrandMeister e TGIF são redes diferentes que levam essa língua.
 
 **Tempo no ar só onde a rede informa duração.**
-Isso vale para BrandMeister, XLX026, P25 e NXDN. Nos outros refletores aparece "—".
+Isso vale para BrandMeister, XLX026, P25 e NXDN. Na TGIF a duração é aproximada (veja acima). Nos outros refletores aparece "—".
 *Por quê:* os dashboards XLX comuns guardam só o horário em que o indicativo foi ouvido. Inventar uma duração seria pior que não mostrar.
 
 ## Rodadas
@@ -110,4 +122,4 @@ O botão Parar desliga de vez, até alguém clicar em Iniciar.
 *Por quê:* os relatórios só leem o que já está guardado.
 
 **🎧 Ouvir funciona só para TGs do BrandMeister, no máximo 5 ao mesmo tempo.**
-*Por quê:* o áudio vem do Hoseline, que é do BrandMeister e tem esse limite. Os refletores não oferecem áudio aberto.
+*Por quê:* o áudio vem do Hoseline, que é do BrandMeister e tem esse limite. Os refletores e a TGIF não oferecem áudio aberto.

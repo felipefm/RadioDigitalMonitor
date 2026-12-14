@@ -1,7 +1,7 @@
 # Radio Digital Monitor
 
 Painel web para homelab que acompanha, em tempo real, o tráfego das redes de rádio digital:
-**DMR** (BrandMeister), **D-STAR**, **YSF**, **M17**, **P25** e **NXDN**.
+**DMR** (BrandMeister e TGIF), **D-STAR**, **YSF**, **M17**, **P25** e **NXDN**.
 
 Não precisa de hotspot nem de rádio. Os dados vêm dos feeds e dashboards públicos de cada rede.
 
@@ -57,6 +57,7 @@ Depois de mudar o `docker-compose.yml`, rode `docker compose up -d` de novo.
 | Modo | Fonte | Observações |
 |---|---|---|
 | DMR | Feed **Last Heard do BrandMeister**: socket.io em `wss://api.brandmeister.network`, path `/lh`. É o mesmo feed usado pelo Hoseline. | Tempo real, com duração. O feed é **mundial**: o filtro é aplicado no homelab. |
+| DMR | **TGIF Live Watch** ([tgif.network/lastheard-v3.php](https://tgif.network/lastheard-v3.php)): socket.io v2 em `wss://tgif.network`, sem login. É o canal que a própria página usa, sem documentação pública. | Tempo real, mas a duração é aproximada. Feed **mundial**, com o mesmo filtro do BrandMeister. |
 | D-STAR, YSF, DMR, M17 | Dashboards dos refletores **XLX/REF/URF** (`REFLETORES`) | O protocolo vem do dashboard ou da página de nós (`?show=repeaters`). |
 | D-STAR, YSF, DMR (XLX026) | API JSON do dashboard do XLX026 | Tem duração e quem está no ar. |
 | P25, NXDN | Dashboards **DG9VH** dos refletores G4KLX (`REFLETORES_P25_NXDN`) | Tem duração. O `txinfo.php` mostra quem está no ar. |
@@ -67,6 +68,7 @@ Detalhes e limitações:
 - **Fuso dos dashboards**: o painel descobre sozinho se o dashboard está em horário de Brasília ou em UTC. Horários no futuro são descartados.
 - **Refletores interligados** (ex.: REF018, REF105 e XLX070) mostram a mesma chamada. O painel junta as repetidas: mesmo indicativo, refletores diferentes, até 90 s de diferença.
 - **BrandMeister**: só chamadas em grupo para TGs reais. O feed manda início, uma atualização logo depois e fim, então o card fica no ar até o aviso de fim (no máximo 15 min sem notícia).
+- **TGIF**: manda um aviso a cada ~15 s enquanto a pessoa fala e não avisa o fim. O câmbio fecha depois de 40 s sem aviso, então a duração é aproximada e o card fica um pouco mais na tela. Os números de TG da TGIF não são os do BrandMeister: o painel mostra `TGIF · TG 72464`. Se a TGIF mudar o site, a coleta dela pode parar até ser ajustada, e o resto do painel segue normal.
 - **YSF 55555** (BR-DStar Brazil) é ligado ao XLXBRA módulo C, então já chega pelo dashboard do XLXBRA.
 - **P25 18 e P25 70** são módulos do REF018 e do XLX070, que já estão em `REFLETORES`.
 - Os endereços P25/NXDN vêm da lista de hosts do Pi-Star: `https://www.pistar.uk/downloads/P25Hosts.json` e `NXDNHosts.json`.
@@ -94,7 +96,7 @@ Exemplos:
 
 - Adicione pelo campo do card e remova no ✕. A lista fica salva no servidor e vale para qualquer aparelho.
 - A comparação é pelo **indicativo base**: vigiar `PU1JQD` também pega `PU1JQD/M`, `PU1JQD-P` e `PU1JQD B`.
-- Um vigiado é capturado em **qualquer TG do BrandMeister**, mesmo fora do filtro de Brasil.
+- Um vigiado é capturado em **qualquer TG do BrandMeister ou da TGIF**, mesmo fora do filtro de Brasil.
 - Ele aparece com ★ e em amarelo no card, em Transmitindo agora e no Last Heard. Isso vale **sempre, mesmo com o filtro de modo ligado**.
 - Status no card: "no ar agora → destino", "visto há X min" ou "não visto hoje".
 
@@ -106,7 +108,7 @@ Card no Monitor com os destinos (TG ou módulo de refletor) onde **2 ou mais pes
 
 ### Destinos favoritos
 
-TGs do BrandMeister (`724`, `TG 7248890`) ou módulos de refletor (`XLX026 C`) que você quer acompanhar. Quando **começa uma rodada** num favorito, toca um alerta próprio (três notas de marimba, diferente do alerta de indicativo). O 🔔 silencia aquele destino até meia-noite. Favoritar um destino que já está em rodada não toca: avisa a próxima. TGs favoritos passam pelo filtro do BrandMeister mesmo fora de `FILTRO_TG`/`FILTRO_ID_ORIGEM`. A lista fica salva no servidor.
+TGs do BrandMeister (`724`, `TG 7248890`), TGs da TGIF (`TGIF 72464`) ou módulos de refletor (`XLX026 C`) que você quer acompanhar. Quando **começa uma rodada** num favorito, toca um alerta próprio (três notas de marimba, diferente do alerta de indicativo). O 🔔 silencia aquele destino até meia-noite. Favoritar um destino que já está em rodada não toca: avisa a próxima. TGs favoritos passam pelo filtro do BrandMeister (ou da TGIF) mesmo fora de `FILTRO_TG`/`FILTRO_ID_ORIGEM`. A lista fica salva no servidor.
 
 ### 🎧 Ouvir os TGs
 
@@ -121,7 +123,7 @@ Dá para ouvir **até 5 TGs ao mesmo tempo**.
 - O áudio vem do mesmo serviço do [BrandMeister Hoseline](https://hose.brandmeister.network/): o servidor do BrandMeister já decodifica a voz e o navegador conecta direto lá. O servidor do painel não participa, não precisa de codec nem de senha.
 - Gasta uns 8 KB/s só enquanto alguém fala, e só enquanto você estiver ouvindo.
 - É um serviço do BrandMeister sem documentação pública: se mudarem, o botão pode parar de funcionar até ser ajustado. O resto do painel não é afetado.
-- Só BrandMeister (DMR). Refletores XLX/REF/YSF não têm áudio público.
+- Só BrandMeister (DMR). A TGIF e os refletores XLX/REF/YSF não têm áudio público.
 - Só ouvir. Para falar, use um app como DroidStar ou VoxDMR.
 
 ### Alerta sonoro
@@ -193,7 +195,7 @@ docker compose start
 
 | Variável | Padrão | O que faz |
 |---|---|---|
-| `FILTRO_TG` | `724*` | TGs de destino do BrandMeister que entram (curingas, separados por vírgula) |
+| `FILTRO_TG` | `724*` | TGs de destino do BrandMeister e da TGIF que entram (curingas, separados por vírgula) |
 | `FILTRO_ID_ORIGEM` | `724` | Prefixos do DMR ID de quem fala (724 = Brasil). Uma chamada entra se bater em qualquer um dos dois filtros |
 | `REFLETORES` | — | URLs dos dashboards XLX/REF/URF, separadas por vírgula |
 | `REFLETORES_P25_NXDN` | — | Dashboards DG9VH no formato `Nome=url`, separados por vírgula |
@@ -220,6 +222,7 @@ docker compose start
 app/
   main.py         servidor (FastAPI), modos parado/automático, WebSocket do painel
   brandmeister.py coletor do feed Last Heard do BrandMeister + filtro
+  tgif.py         coletor do TGIF Live Watch (mesmo filtro do BrandMeister)
   reflectors.py   coletores dos dashboards XLX/REF/URF, XLX026 (API) e DG9VH (P25/NXDN)
   store.py        SQLite: chamadas encerradas e configurações
   reports.py      consultas dos relatórios (só leitura)
